@@ -1,58 +1,183 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# CareQ — Geofenced Clinic Queue System
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+**A real-time outpatient queue management system for Malaysian public clinics (*Klinik Kesihatan*).**
 
-## About Laravel
+CareQ digitises the clinic waiting room: patients join a virtual queue verified by GPS geofencing, while staff manage the queue from a live dashboard with strict state-machine guarantees, WebSocket updates, and MOH waiting-time analytics.
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+> Final Year Project — Phase 1 (Staff Web Dashboard & Backend)
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+---
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+## ✨ Features
 
-## Learning Laravel
+### Queue Engine
+- **Deterministic 5-State FSM** (Moore-type) — every ticket follows a strict transition map; invalid jumps are rejected with `HTTP 422`
+- **Concurrency-safe ticket issuance** — sequence numbers (`A-001`, `A-002`, …) are allocated inside `DB::transaction()` with `lockForUpdate()`, preventing duplicates during morning surges
+- **Complete audit trail** — every transition and void is logged to `ticket_state_logs` with actor, timestamp, and reason
+- **Soft delete (void)** — admin-only, requires a reason, preserves the audit trail; sequence numbers are never reused
+- **Privacy-preserving geofencing** — only verification booleans are stored (`outer_geofence_verified` / `inner_geofence_verified`), never raw GPS history
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+### Staff Dashboard
+- **Live KPI summary** — 5 state counters, mean waiting time (turns red above the 60-min MOH benchmark), no-show ratio
+- **5-state control panel** — tabs ordered along the patient journey (Off-Site → On-Site → In Consultation → Completed → Missed), with per-state action buttons and per-tab search
+- **Real-time sync** — Laravel Reverb WebSockets push every queue change to all open staff screens instantly (no page refresh)
+- **Operational analytics (Chart.js)** — hourly arrivals (bar), live queue composition (doughnut), mean wait vs MOH target (line with threshold)
+- **Audit log page** — searchable, filterable (all events / voided), paginated
+- **RBAC** — `admin`, `staff`, `doctor` roles enforced via Laravel Policies
 
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+### Design
+- 60-30-10 color system: `#F6F6F6` canvas · `#C7FFD8`/white surfaces · `#161D6F` navy accent
+- Mobile-first responsive layout, pill-button language, consistent CareQ branding across landing, login, register, and dashboard
 
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
+---
 
-## Agentic Development
+## 🖥 Tech Stack
 
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+| Layer | Technology |
+|---|---|
+| Framework | Laravel 13 (PHP 8.3) |
+| Database | MySQL 8.4 (InnoDB) |
+| Auth | Laravel Breeze (Blade) + custom RBAC |
+| Real-time | Laravel Reverb + Laravel Echo |
+| Frontend | Tailwind CSS, Alpine.js, Chart.js, Vite |
+| Testing | PHPUnit (48 tests, 242 assertions) |
+| Code style | Laravel Pint |
 
-```bash
-composer require laravel/boost --dev
+---
 
-php artisan boost:install
+## 🔄 The 5-State Queue FSM
+
+```mermaid
+stateDiagram-v2
+    [*] --> scheduled : e1 draw_ticket
+    scheduled --> waiting : e2 check_in (100 m geofence)
+    scheduled --> missed : e5 check_in_timeout
+    waiting --> engaged : e3 call_to_room (requires room)
+    waiting --> missed : e5 no_show
+    engaged --> completed : e4 finish_session
+    completed --> [*]
+    missed --> [*]
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+- `completed` and `missed` are **terminal (immutable)** — no transitions out
+- Admin **void** is *not* a state transition: it soft-deletes the ticket and writes a final `ticket_voided` audit entry
 
-## Contributing
+---
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+## 🗄 Database Schema
 
-## Code of Conduct
+| Table | Purpose |
+|---|---|
+| `clinics` | Clinic profile + geofence config (`outer_radius_m`, `inner_radius_m`, `moh_wait_target_mins`) |
+| `users` | Staff accounts with `clinic_id` FK and `role` enum |
+| `queue_tickets` | Tickets with `uuid`, state, state timestamps, geofence booleans, unique `(clinic_id, queue_date, sequence_number)` |
+| `ticket_state_logs` | Immutable audit trail: `from_state`, `to_state`, `event_name`, `actor_type`, `notes` |
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+---
 
-## Security Vulnerabilities
+## 🚀 Local Setup
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+### Prerequisites
+- PHP 8.3+, Composer 2, Node.js 18+, MySQL 8 (or Laragon)
 
-## License
+### Install
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+```bash
+git clone https://github.com/AkmalKirin-sudo/careQ-Dashboard.git careq
+cd careq
+
+composer install
+npm install
+
+cp .env.example .env
+php artisan key:generate
+```
+
+Configure the database in `.env`:
+
+```env
+DB_CONNECTION=mysql
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_DATABASE=careq
+DB_USERNAME=root
+DB_PASSWORD=
+```
+
+Create the database and seed demo data:
+
+```bash
+mysql -u root -e "CREATE DATABASE careq CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+php artisan migrate --seed
+```
+
+### Run
+
+```bash
+# Terminal 1 — web server
+php artisan serve            # http://127.0.0.1:8000
+
+# Terminal 2 — WebSocket server (required for live updates)
+php artisan reverb:start     # ws://127.0.0.1:8080
+```
+
+Frontend assets are pre-built (`public/build/`). To rebuild during development: `npm run dev`.
+
+### Demo Accounts
+
+| Role | Email | Password |
+|---|---|---|
+| Staff | `staff@careq.test` | `password` |
+| Admin | `admin@careq.test` | `password` |
+
+The seeder creates **Klinik Kesahatan Jasin** (lat 2.3100, lon 102.4300) with 15 demo tickets spread across all 5 states — the dashboard and charts render immediately. **Re-run the seeder each demo day** so tickets carry today's date:
+
+```bash
+php artisan db:seed --class=ClinicDemoSeeder --force
+```
+
+---
+
+## ✅ Testing
+
+```bash
+php artisan test              # full suite (48 tests)
+vendor/bin/pint               # code style
+```
+
+Coverage highlights: FSM transition guards, invalid-transition 422s, terminal immutability, sequence-number allocation (incl. after voids), RBAC (staff cannot void), audit-trail retention, dashboard rendering and live data endpoints.
+
+---
+
+## 📁 Project Structure
+
+```
+app/
+├── Enums/                  # TicketState, TicketEvent, UserRole
+├── Events/                 # QueueStateUpdated (ShouldBroadcastNow), QueueTicketVoided
+├── Exceptions/             # InvalidStateTransitionException (renders 422)
+├── Http/Controllers/       # StaffDashboardController + auth controllers
+├── Models/                 # Clinic, QueueTicket, TicketStateLog, User
+├── Policies/               # QueueTicketPolicy (void = admin only)
+├── Services/               # QueueStateMachineService — the FSM engine
+database/
+├── migrations/             # clinics, queue_tickets, ticket_state_logs, RBAC, soft deletes
+├── seeders/ClinicDemoSeeder.php
+resources/
+├── js/dashboard.js         # Chart.js + Echo listeners + live rendering
+└── views/staff/            # dashboard.blade.php, logs.blade.php
+routes/web.php              # dashboard + 7 queue action routes
+```
+
+---
+
+## 🗺 Roadmap
+
+- **Phase 1 (this repo)** — backend, FSM engine, WebSockets, RBAC, staff dashboard ✅
+- **Phase 2** — Patient Mobile PWA (live GPS geofencing, `ticket.{uuid}` private channel, ticket drawing, self check-in)
+
+---
+
+## 📄 License
+
+Academic project — Final Year Project submission. © 2026
