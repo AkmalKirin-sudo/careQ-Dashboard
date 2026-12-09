@@ -130,7 +130,7 @@ Frontend assets are pre-built (`public/build/`). To rebuild during development: 
 | Staff | `staff@careq.test` | `password` |
 | Admin | `admin@careq.test` | `password` |
 
-The seeder creates **Klinik Kesahatan Jasin** (lat 2.3100, lon 102.4300) with 15 demo tickets spread across all 5 states — the dashboard and charts render immediately. **Re-run the seeder each demo day** so tickets carry today's date:
+The seeder creates **Klinik Kesihatan Jasin** (lat 2.3100, lon 102.4300) with 15 demo tickets spread across all 5 states — the dashboard and charts render immediately. **Re-run the seeder each demo day** so tickets carry today's date:
 
 ```bash
 php artisan db:seed --class=ClinicDemoSeeder --force
