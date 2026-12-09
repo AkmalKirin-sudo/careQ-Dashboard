@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 900" preserveAspectRatio="xMidYMid slice" role="img" aria-label="CareQ clinic illustration">
+    <defs>
+        <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#161D6F"/>
+            <stop offset="0.55" stop-color="#1D2482"/>
+            <stop offset="1" stop-color="#2A3189"/>
+        </linearGradient>
+        <linearGradient id="pin" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#98DED9"/>
+            <stop offset="1" stop-color="#5FB3AC"/>
+        </linearGradient>
+    </defs>
+
+    <!-- background -->
+    <rect width="1200" height="900" fill="url(#bg)"/>
+
+    <!-- soft ambient blobs -->
+    <circle cx="180" cy="160" r="230" fill="#C7FFD8" opacity="0.07"/>
+    <circle cx="1040" cy="760" r="260" fill="#98DED9" opacity="0.10"/>
+    <circle cx="980" cy="140" r="150" fill="#C7FFD8" opacity="0.08"/>
+    <circle cx="120" cy="780" r="120" fill="#98DED9" opacity="0.12"/>
+
+    <!-- waiting room: seating silhouettes -->
+    <g fill="#C7FFD8" opacity="0.16">
+        <rect x="120" y="640" width="180" height="22" rx="11"/>
+        <rect x="360" y="640" width="180" height="22" rx="11"/>
+        <rect x="600" y="640" width="180" height="22" rx="11"/>
+        <rect x="240" y="600" width="26" height="60" rx="12"/>
+        <rect x="480" y="600" width="26" height="60" rx="12"/>
+        <rect x="720" y="600" width="26" height="60" rx="12"/>
+    </g>
+
+    <!-- queue display board -->
+    <g>
+        <rect x="820" y="330" width="300" height="190" rx="24" fill="#F6F6F6" opacity="0.94"/>
+        <rect x="844" y="354" width="110" height="14" rx="7" fill="#98DED9"/>
+        <text x="844" y="424" font-family="Arial, sans-serif" font-size="46" font-weight="bold" fill="#161D6F">A-016</text>
+        <text x="844" y="460" font-family="Arial, sans-serif" font-size="20" fill="#5FB3AC">NOW SERVING</text>
+        <circle cx="1082" cy="362" r="8" fill="#C7FFD8"/>
+    </g>
+
+    <!-- hero ring with cross (logo motif) -->
+    <g transform="translate(430 400)">
+        <circle r="190" fill="none" stroke="#98DED9" stroke-width="14" opacity="0.9"/>
+        <circle r="150" fill="none" stroke="#C7FFD8" stroke-width="4" opacity="0.6"/>
+        <g fill="#F6F6F6">
+            <rect x="-18" y="-62" width="36" height="124" rx="8"/>
+            <rect x="-62" y="-18" width="124" height="36" rx="8"/>
+        </g>
+        <rect x="-18" y="-62" width="36" height="124" rx="8" fill="none" stroke="#98DED9" stroke-width="6"/>
+        <rect x="-62" y="-18" width="124" height="36" rx="8" fill="none" stroke="#98DED9" stroke-width="6"/>
+    </g>
+
+    <!-- gradient dots along the ring (logo motif) -->
+    <g>
+        <circle cx="430" cy="180" r="16" fill="#98DED9"/>
+        <circle cx="560" cy="230" r="11" fill="#7CC7C1"/>
+        <circle cx="650" cy="330" r="8" fill="#5FB3AC"/>
+        <circle cx="688" cy="420" r="6" fill="#4A9E97"/>
+    </g>
+
+    <!-- location pin (geofence motif) -->
+    <g transform="translate(620 470)">
+        <path d="M0 -70 C 38 -70 66 -42 66 -4 C 66 40 0 96 0 96 C 0 96 -66 40 -66 -4 C -66 -42 -38 -70 0 -70 Z" fill="url(#pin)"/>
+        <circle cy="-2" r="24" fill="#F6F6F6"/>
+        <circle cy="-2" r="11" fill="#161D6F"/>
+    </g>
+
+    <!-- signal waves from pin -->
+    <g fill="none" stroke="#C7FFD8" stroke-width="4" opacity="0.5">
+        <path d="M 700 430 a 60 60 0 0 1 0 60" />
+        <path d="M 730 405 a 105 105 0 0 1 0 110" />
+    </g>
+</svg>

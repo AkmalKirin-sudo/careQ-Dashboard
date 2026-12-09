@@ -1,0 +1,138 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\TicketEvent;
+use App\Enums\TicketState;
+use App\Exceptions\InvalidStateTransitionException;
+use App\Models\Clinic;
+use App\Models\TicketStateLog;
+use App\Models\User;
+use App\Services\QueueStateMachineService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Config;
+use Tests\TestCase;
+
+class QueueStateMachineTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private QueueStateMachineService $stateMachine;
+
+    private Clinic $clinic;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        Config::set(['broadcasting.default' => 'log']);
+
+        $this->stateMachine = app(QueueStateMachineService::class);
+        $this->clinic = Clinic::factory()->create();
+    }
+
+    public function test_drawing_a_ticket_creates_a_scheduled_ticket_with_audit_log(): void
+    {
+        $ticket = $this->stateMachine->issueTicket($this->clinic, 'Aisyah binti Hamid', geofence: ['outer_geofence_verified' => true]);
+
+        $this->assertSame(TicketState::Scheduled, $ticket->state);
+        $this->assertSame('A-001', $ticket->ticket_number);
+        $this->assertTrue($ticket->outer_geofence_verified);
+        $this->assertNotNull($ticket->scheduled_at);
+
+        $this->assertDatabaseHas('ticket_state_logs', [
+            'ticket_id' => $ticket->id,
+            'from_state' => null,
+            'to_state' => TicketState::Scheduled->value,
+            'event_name' => TicketEvent::DrawTicket->value,
+        ]);
+    }
+
+    public function test_sequence_numbers_increment_per_clinic_and_date(): void
+    {
+        $first = $this->stateMachine->issueTicket($this->clinic, 'Patient One');
+        $second = $this->stateMachine->issueTicket($this->clinic, 'Patient Two');
+
+        $this->assertSame(1, $first->sequence_number);
+        $this->assertSame(2, $second->sequence_number);
+        $this->assertSame('A-002', $second->ticket_number);
+    }
+
+    public function test_full_lifecycle_reaches_completed(): void
+    {
+        $ticket = $this->stateMachine->issueTicket($this->clinic, 'Tan Wei Ling');
+
+        $ticket = $this->stateMachine->transition($ticket, TicketEvent::CheckIn, 'patient');
+        $this->assertSame(TicketState::Waiting, $ticket->state);
+        $this->assertTrue($ticket->inner_geofence_verified);
+
+        $ticket = $this->stateMachine->transition($ticket, TicketEvent::CallToRoom, 'staff', roomNumber: 'Room 2');
+        $this->assertSame(TicketState::Engaged, $ticket->state);
+        $this->assertSame('Room 2', $ticket->room_number);
+
+        $ticket = $this->stateMachine->transition($ticket, TicketEvent::FinishSession, 'staff');
+        $this->assertSame(TicketState::Completed, $ticket->state);
+
+        $this->assertSame(4, TicketStateLog::query()->where('ticket_id', $ticket->id)->count());
+    }
+
+    public function test_invalid_transition_from_scheduled_is_rejected(): void
+    {
+        $ticket = $this->stateMachine->issueTicket($this->clinic, 'Lim Chong Wei');
+
+        $this->expectException(InvalidStateTransitionException::class);
+        $this->expectExceptionMessage('cannot be applied from state [scheduled]');
+
+        $this->stateMachine->transition($ticket, TicketEvent::CallToRoom, 'staff', roomNumber: 'Room 1');
+    }
+
+    public function test_call_to_room_requires_a_room_number(): void
+    {
+        $ticket = $this->stateMachine->issueTicket($this->clinic, 'Patient');
+        $ticket = $this->stateMachine->transition($ticket, TicketEvent::CheckIn, 'patient');
+
+        $this->expectException(InvalidStateTransitionException::class);
+        $this->expectExceptionMessage('requires a room number');
+
+        $this->stateMachine->transition($ticket, TicketEvent::CallToRoom, 'staff', roomNumber: null);
+    }
+
+    public function test_terminal_states_are_immutable(): void
+    {
+        $ticket = $this->stateMachine->issueTicket($this->clinic, 'Patient');
+        $ticket = $this->stateMachine->transition($ticket, TicketEvent::CheckIn, 'patient');
+        $ticket = $this->stateMachine->transition($ticket, TicketEvent::NoShow, 'staff');
+
+        $this->assertSame(TicketState::Missed, $ticket->state);
+
+        $this->expectException(InvalidStateTransitionException::class);
+        $this->expectExceptionMessage('immutable');
+
+        $this->stateMachine->transition($ticket, TicketEvent::CallToRoom, 'staff', roomNumber: 'Room 1');
+    }
+
+    public function test_invalid_transition_returns_422_over_http(): void
+    {
+        $user = User::factory()->create(['clinic_id' => $this->clinic->id]);
+        $ticket = $this->stateMachine->issueTicket($this->clinic, 'HTTP Patient');
+
+        $response = $this->actingAs($user)
+            ->postJson("/queue/tickets/{$ticket->id}/call", ['room_number' => 'Room 1']);
+
+        $response->assertStatus(422);
+        $response->assertJsonPath('message', fn (string $message) => str_contains($message, 'Invalid transition'));
+        $this->assertSame(TicketState::Scheduled, $ticket->refresh()->state);
+    }
+
+    public function test_state_counts_summarise_all_five_states(): void
+    {
+        $this->stateMachine->issueTicket($this->clinic, 'One');
+        $this->stateMachine->issueTicket($this->clinic, 'Two');
+        $second = $this->stateMachine->issueTicket($this->clinic, 'Three');
+        $this->stateMachine->transition($second, TicketEvent::CheckIn, 'patient');
+
+        $counts = $this->stateMachine->stateCounts($this->clinic->id);
+
+        $this->assertSame(['scheduled' => 2, 'waiting' => 1, 'engaged' => 0, 'completed' => 0, 'missed' => 0], $counts);
+    }
+}

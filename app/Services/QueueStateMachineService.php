@@ -1,0 +1,236 @@
+<?php
+
+namespace App\Services;
+
+use App\Enums\TicketEvent;
+use App\Enums\TicketState;
+use App\Events\QueueStateUpdated;
+use App\Exceptions\InvalidStateTransitionException;
+use App\Models\Clinic;
+use App\Models\QueueTicket;
+use App\Models\TicketStateLog;
+use App\Models\User;
+use Carbon\CarbonInterface;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+
+/**
+ * Deterministic Moore-type queue state machine.
+ *
+ * Allowed transitions:
+ *   null       -> scheduled  (e1 draw_ticket)
+ *   scheduled  -> waiting    (e2 check_in)
+ *   scheduled  -> missed     (e5 check_in_timeout)
+ *   waiting    -> engaged    (e3 call_to_room, requires room_number)
+ *   waiting    -> missed     (e5 no_show)
+ *   engaged    -> completed  (e4 finish_session)
+ *
+ * `completed` and `missed` are terminal (immutable).
+ */
+class QueueStateMachineService
+{
+    /** @var array<string, array<string|null, TicketState>> */
+    private const TRANSITIONS = [
+        'draw_ticket' => [null => TicketState::Scheduled],
+        'check_in' => ['scheduled' => TicketState::Waiting],
+        'check_in_timeout' => ['scheduled' => TicketState::Missed],
+        'call_to_room' => ['waiting' => TicketState::Engaged],
+        'no_show' => ['waiting' => TicketState::Missed],
+        'finish_session' => ['engaged' => TicketState::Completed],
+    ];
+
+    /** @var array<string, string> */
+    private const STATE_TIMESTAMP_COLUMNS = [
+        'scheduled' => 'scheduled_at',
+        'waiting' => 'checked_in_at',
+        'engaged' => 'engaged_at',
+        'completed' => 'completed_at',
+        'missed' => 'missed_at',
+    ];
+
+    /**
+     * @param  array{outer_geofence_verified?: bool, inner_geofence_verified?: bool}  $geofence
+     */
+    public function issueTicket(
+        Clinic $clinic,
+        string $patientName,
+        ?string $patientPhone = null,
+        array $geofence = [],
+        ?User $actor = null,
+        string $actorType = 'patient',
+        ?CarbonInterface $at = null,
+    ): QueueTicket {
+        $ticket = DB::transaction(function () use ($clinic, $patientName, $patientPhone, $geofence, $actor, $actorType, $at): QueueTicket {
+            $queueDate = ($at ?? now())->toDateString();
+
+            // Include soft-deleted (voided) tickets so their sequence
+            // numbers are never reused — reusing one would collide with
+            // the unique (clinic, date, sequence) index.
+            $latest = QueueTicket::query()
+                ->withTrashed()
+                ->where('clinic_id', $clinic->id)
+                ->whereDate('queue_date', $queueDate)
+                ->orderByDesc('sequence_number')
+                ->lockForUpdate()
+                ->first();
+
+            $sequenceNumber = ($latest?->sequence_number ?? 0) + 1;
+
+            $ticket = QueueTicket::query()->create([
+                'uuid' => Str::uuid()->toString(),
+                'clinic_id' => $clinic->id,
+                'queue_date' => $queueDate,
+                'sequence_number' => $sequenceNumber,
+                'ticket_number' => sprintf('A-%03d', $sequenceNumber),
+                'patient_name' => $patientName,
+                'patient_phone' => $patientPhone,
+                'state' => TicketState::Scheduled,
+                'outer_geofence_verified' => $geofence['outer_geofence_verified'] ?? false,
+                'inner_geofence_verified' => $geofence['inner_geofence_verified'] ?? false,
+                'scheduled_at' => $at ?? now(),
+            ]);
+
+            $this->writeLog($ticket, null, TicketState::Scheduled, TicketEvent::DrawTicket, $actorType, $actor?->id, null, $at);
+
+            return $ticket;
+        });
+
+        QueueStateUpdated::dispatch($ticket);
+
+        return $ticket;
+    }
+
+    /**
+     * Apply a guarded state transition to a ticket.
+     */
+    public function transition(
+        QueueTicket $ticket,
+        TicketEvent $event,
+        string $actorType = 'staff',
+        ?User $actor = null,
+        ?string $roomNumber = null,
+        ?string $notes = null,
+        ?CarbonInterface $at = null,
+    ): QueueTicket {
+        $ticket = DB::transaction(function () use ($ticket, $event, $actorType, $actor, $roomNumber, $notes, $at): QueueTicket {
+            $ticket = QueueTicket::query()
+                ->whereKey($ticket->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $fromState = $ticket->state;
+            $toState = $this->resolveTargetState($ticket, $event);
+
+            if ($event === TicketEvent::CallToRoom && blank($roomNumber)) {
+                throw new InvalidStateTransitionException(
+                    "Event [{$event->value}] requires a room number."
+                );
+            }
+
+            $ticket->state = $toState;
+
+            if ($event === TicketEvent::CheckIn) {
+                $ticket->inner_geofence_verified = true;
+                $ticket->outer_geofence_verified = true;
+            }
+
+            if ($roomNumber !== null) {
+                $ticket->room_number = $roomNumber;
+            }
+
+            $ticket->{self::STATE_TIMESTAMP_COLUMNS[$toState->value]} = $at ?? now();
+            $ticket->save();
+
+            $this->writeLog($ticket, $fromState, $toState, $event, $actorType, $actor?->id, $notes, $at);
+
+            return $ticket->refresh();
+        });
+
+        QueueStateUpdated::dispatch($ticket);
+
+        return $ticket;
+    }
+
+    /**
+     * Live 5-state summary counts for a clinic on a queue date.
+     *
+     * @return array<string, int>
+     */
+    public function stateCounts(int $clinicId, ?string $queueDate = null): array
+    {
+        $counts = QueueTicket::query()
+            ->where('clinic_id', $clinicId)
+            ->whereDate('queue_date', $queueDate ?? now()->toDateString())
+            ->selectRaw('state, COUNT(*) as total')
+            ->groupBy('state')
+            ->pluck('total', 'state');
+
+        return collect(TicketState::cases())
+            ->mapWithKeys(fn (TicketState $state) => [
+                $state->value => (int) ($counts[$state->value] ?? 0),
+            ])
+            ->all();
+    }
+
+    /**
+     * @return Collection<int, QueueTicket>
+     */
+    public function ticketsForDashboard(int $clinicId, ?string $queueDate = null): Collection
+    {
+        return QueueTicket::query()
+            ->forClinicOnDate($clinicId, $queueDate)
+            ->orderByDesc('sequence_number')
+            ->get();
+    }
+
+    private function resolveTargetState(QueueTicket $ticket, TicketEvent $event): TicketState
+    {
+        if ($ticket->state !== null && $ticket->state->isTerminal()) {
+            throw new InvalidStateTransitionException(
+                "Ticket [{$ticket->ticket_number}] is in terminal state [{$ticket->state->value}] and is immutable."
+            );
+        }
+
+        $fromKey = $ticket->state?->value;
+
+        foreach (self::TRANSITIONS[$event->value] as $allowedFrom => $toState) {
+            if ($allowedFrom === $fromKey) {
+                return $toState;
+            }
+        }
+
+        $permitted = implode(', ', array_map(
+            fn (?string $from) => $from ?? 'null',
+            array_keys(self::TRANSITIONS[$event->value])
+        ));
+
+        $fromLabel = $fromKey ?? 'null';
+
+        throw new InvalidStateTransitionException(
+            "Invalid transition: event [{$event->value}] cannot be applied from state [{$fromLabel}]. Permitted source states: [{$permitted}]."
+        );
+    }
+
+    private function writeLog(
+        QueueTicket $ticket,
+        ?TicketState $fromState,
+        TicketState $toState,
+        TicketEvent $event,
+        string $actorType,
+        ?int $userId,
+        ?string $notes,
+        ?CarbonInterface $at,
+    ): void {
+        TicketStateLog::query()->create([
+            'ticket_id' => $ticket->id,
+            'from_state' => $fromState,
+            'to_state' => $toState,
+            'event_name' => $event->value,
+            'actor_type' => $actorType,
+            'triggered_by_user_id' => $userId,
+            'notes' => $notes,
+            'created_at' => $at ?? now(),
+        ]);
+    }
+}
