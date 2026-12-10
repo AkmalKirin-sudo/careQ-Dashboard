@@ -1,6 +1,7 @@
 .env
 .env.backup
 .env.production
+app.yaml
 .phpactor.json
 .phpunit.result.cache
 /.node-version
