@@ -414,6 +414,14 @@ async function triggerAction(button) {
         if (!response.ok) {
             const payload = await response.json().catch(() => ({}));
             toast(payload.message ?? `Request failed (${response.status})`, 'error');
+        } else {
+            // No WebSocket? Refresh immediately so the UI reflects the change.
+            const payload = await response.json().catch(() => ({}));
+            if (payload.message) {
+                toast(payload.message);
+            }
+
+            await refresh();
         }
     } catch (error) {
         toast('Network error — is the server running?', 'error');
@@ -458,8 +466,10 @@ function toast(message, kind = 'info') {
 }
 
 /* ------------------------------------------------------------------ */
-/* Echo live synchronization                                           */
+/* Echo live synchronization + polling fallback                        */
 /* ------------------------------------------------------------------ */
+
+let wsConnected = false;
 
 if (window.Echo) {
     window.Echo.channel(`clinic.${config.clinicId}.queue`)
@@ -479,6 +489,8 @@ if (window.Echo) {
 }
 
 function setWsStatus(connected) {
+    wsConnected = connected;
+
     const dot = document.getElementById('ws-status');
     const text = document.getElementById('ws-status-text');
 
@@ -486,6 +498,14 @@ function setWsStatus(connected) {
     dot?.classList.toggle('bg-red-500', !connected);
     text.textContent = connected ? 'Live' : 'Connecting…';
 }
+
+// Graceful degradation: when no WebSocket (e.g. hosts without Reverb),
+// poll the dashboard snapshot every 5 seconds instead.
+setInterval(() => {
+    if (!wsConnected) {
+        refresh();
+    }
+}, 5000);
 
 renderKpis();
 renderTickets();
