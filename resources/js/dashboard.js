@@ -471,6 +471,20 @@ function toast(message, kind = 'info') {
 
 let wsConnected = false;
 
+// Graceful degradation: if no WebSocket connection is established within
+// 6 seconds (e.g. hosts without Reverb), switch the status pill to
+// polling mode so the indicator reflects the actual update method.
+setTimeout(() => {
+    if (!wsConnected) {
+        const dot = document.getElementById('ws-status');
+        const text = document.getElementById('ws-status-text');
+
+        dot?.classList.remove('bg-red-500');
+        dot?.classList.add('bg-amber-500');
+        text.textContent = 'Auto-refresh (5 s)';
+    }
+}, 6000);
+
 if (window.Echo) {
     window.Echo.channel(`clinic.${config.clinicId}.queue`)
         .listen('.QueueStateUpdated', (event) => {
