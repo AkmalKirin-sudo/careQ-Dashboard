@@ -6,11 +6,14 @@ use App\Enums\TicketEvent;
 use App\Enums\UserRole;
 use App\Models\Clinic;
 use App\Models\User;
+use App\Services\GeofenceService;
 use App\Services\QueueStateMachineService;
 use Illuminate\Database\Seeder;
 
 class ClinicDemoSeeder extends Seeder
 {
+    public function __construct(private GeofenceService $geofence) {}
+
     /**
      * Seeds one Malaysian public clinic, a default staff account, and 15
      * realistic tickets spread across all 5 FSM states with morning
@@ -119,6 +122,12 @@ class ClinicDemoSeeder extends Seeder
 
             if (isset($entry['check_in'])) {
                 $checkedInAt = $base->copy()->addMinutes($entry['check_in']);
+
+                // The patient's device verified its position near the
+                // clinic before check-in — run the real geofence check
+                // with simulated coordinates (~20-90 m north).
+                $coordinates = GeofenceService::coordinatesOffsetFrom($clinic, random_int(20, 90));
+                $this->geofence->markVerified($ticket, $coordinates['latitude'], $coordinates['longitude']);
 
                 $stateMachine->transition(
                     ticket: $ticket,

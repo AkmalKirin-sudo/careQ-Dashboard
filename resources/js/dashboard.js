@@ -21,6 +21,8 @@ const csrf = document.querySelector('meta[name="csrf-token"]')?.content;
 
 const config = {
     clinicId: Number(root.dataset.clinic),
+    clinicLat: Number(root.dataset.clinicLat),
+    clinicLon: Number(root.dataset.clinicLon),
     mohTarget: Number(root.dataset.mohTarget),
     dataEndpoint: root.dataset.endpoint,
     userRole: root.dataset.role,
@@ -56,6 +58,31 @@ const formatTime = (iso) => {
 
     return new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 };
+
+const formatDistance = (meters) => (meters >= 1000
+    ? `${(meters / 1000).toFixed(1)} km`
+    : `${Math.round(meters)} m`);
+
+/* ------------------------------------------------------------------ */
+/* Geofence simulator: lat/lon offset due north of the clinic          */
+/* ------------------------------------------------------------------ */
+
+const METERS_PER_DEGREE_LATITUDE = 111320;
+
+/**
+ * Returns simulated patient coordinates the given distance
+ * (meters) north of the clinic, mirroring the backend's
+ * GeofenceService::coordinatesOffsetFrom().
+ */
+/**
+ * Returns simulated patient coordinates the given distance
+ * (meters) due north of the clinic, mirroring the backend's
+ * GeofenceService::coordinatesOffsetFrom().
+ */
+const coordinatesOffsetFromClinic = (meters) => ({
+    latitude: Number((config.clinicLat + meters / METERS_PER_DEGREE_LATITUDE).toFixed(7)),
+    longitude: config.clinicLon,
+});
 
 const touchLastUpdated = () => {
     const el = document.getElementById('last-updated');
@@ -200,10 +227,18 @@ function renderActions(ticket) {
     switch (ticket.state) {
         case 'scheduled':
             return `
-                <button data-action="check-in" data-id="${ticket.id}"
-                    class="${BUTTON_BASE} bg-careq-200 text-careq-900 hover:bg-careq-300 focus-visible:ring-careq-400">
-                    Check In (100 m)
-                </button>
+                <span class="inline-flex items-center gap-1.5">
+                    <select data-distance-for="${ticket.id}" aria-label="Simulated distance from clinic"
+                        class="rounded-full border-careq-200 bg-careq-100 text-xs font-medium text-careq-900 focus:border-careq-400 focus-visible:ring-2 focus-visible:ring-careq-400/50">
+                        <option value="50" class="bg-white">50 m (inside)</option>
+                        <option value="300" class="bg-white">300 m (near)</option>
+                        <option value="6000" class="bg-white">6 km (far)</option>
+                    </select>
+                    <button data-action="check-in" data-id="${ticket.id}"
+                        class="${BUTTON_BASE} bg-careq-200 text-careq-900 hover:bg-careq-300 focus-visible:ring-careq-400">
+                        Check In
+                    </button>
+                </span>
                 <button data-action="timeout" data-id="${ticket.id}"
                     class="${BUTTON_BASE} bg-rose-600 text-white hover:bg-rose-500 focus-visible:ring-rose-400 shadow-sm shadow-rose-600/25">
                     Mark Timeout
@@ -352,7 +387,6 @@ function updateCharts() {
 
 const ACTION_ENDPOINTS = {
     simulate: { method: 'POST', url: () => '/queue/simulate' },
-    'check-in': { method: 'POST', url: (id) => `/queue/tickets/${id}/check-in` },
     timeout: { method: 'POST', url: (id) => `/queue/tickets/${id}/timeout` },
     call: { method: 'POST', url: (id) => `/queue/tickets/${id}/call` },
     'no-show': { method: 'POST', url: (id) => `/queue/tickets/${id}/no-show` },
@@ -361,6 +395,33 @@ const ACTION_ENDPOINTS = {
 };
 
 const SPINNER = '<svg class="h-3.5 w-3.5 animate-spin" fill="none" viewBox="0 0 24 24" aria-hidden="true"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/><path class="opacity-90" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"/></svg>';
+
+async function postJson(url, body = {}) {
+    return fetch(url, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRF-TOKEN': csrf,
+            'X-Requested-With': 'XMLHttpRequest',
+        },
+        body: JSON.stringify(body),
+    });
+}
+
+async function withSpinner(button, action) {
+    const originalHTML = button.innerHTML;
+    button.disabled = true;
+    button.innerHTML = `${SPINNER}<span>Working…</span>`;
+
+    try {
+        await action();
+    } catch (error) {
+        toast('Network error — is the server running?', 'error');
+    } finally {
+        button.disabled = false;
+        button.innerHTML = originalHTML;
+    }
+}
 
 function bindActionButtons() {
     document.querySelectorAll('[data-action]').forEach((button) => {
@@ -376,6 +437,14 @@ function bindActionButtons() {
 async function triggerAction(button) {
     const action = button.dataset.action;
     const id = button.dataset.id;
+
+    if (action === 'check-in') {
+        return checkInAtSimulatedDistance(button, id);
+    }
+
+    if (action === 'simulate') {
+        return simulateIncomingPatient(button);
+    }
 
     const endpoint = ACTION_ENDPOINTS[action];
 
@@ -396,26 +465,13 @@ async function triggerAction(button) {
     }
 
     // Feedback: show a spinner and the original label back afterwards.
-    const originalHTML = button.innerHTML;
-    button.disabled = true;
-    button.innerHTML = `${SPINNER}<span>Working…</span>`;
-
-    try {
-        const response = await fetch(endpoint.url(id), {
-            method: endpoint.method,
-            headers: {
-                'Content-Type': 'application/json',
-                'X-CSRF-TOKEN': csrf,
-                'X-Requested-With': 'XMLHttpRequest',
-            },
-            body: JSON.stringify(body),
-        });
+    await withSpinner(button, async () => {
+        const response = await postJson(endpoint.url(id), body);
 
         if (!response.ok) {
             const payload = await response.json().catch(() => ({}));
             toast(payload.message ?? `Request failed (${response.status})`, 'error');
         } else {
-            // No WebSocket? Refresh immediately so the UI reflects the change.
             const payload = await response.json().catch(() => ({}));
             if (payload.message) {
                 toast(payload.message);
@@ -423,12 +479,103 @@ async function triggerAction(button) {
 
             await refresh();
         }
-    } catch (error) {
-        toast('Network error — is the server running?', 'error');
-    } finally {
-        button.disabled = false;
-        button.innerHTML = originalHTML;
-    }
+    });
+}
+
+/* ------------------------------------------------------------------ */
+/* Geofence-powered check-in (real verification, simulated GPS)         */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Check-in flow: send simulated patient coordinates to the geofence
+ * API, and only if the inner (100 m) perimeter passes do we ask the
+ * FSM to transition the ticket.
+ */
+async function checkInAtSimulatedDistance(button, id) {
+    const ticket = state.tickets.find((t) => t.id === Number(id));
+    const distanceM = Number(document.querySelector(`[data-distance-for="${id}"]`)?.value ?? 50);
+
+    await withSpinner(button, async () => {
+        const coordinates = coordinatesOffsetFromClinic(distanceM);
+
+        const locationResponse = await fetch(`/api/tickets/${ticket.uuid}/location`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest',
+            },
+            body: JSON.stringify(coordinates),
+        });
+
+        if (!locationResponse.ok) {
+            const payload = await locationResponse.json().catch(() => ({}));
+            toast(payload.message ?? `Location check failed (${locationResponse.status})`, 'error');
+
+            return;
+        }
+
+        const location = await locationResponse.json();
+
+        if (!location.inner_geofence_verified) {
+            toast(
+                `${location.ticket_number} is ${formatDistance(location.distance_m)} from the clinic — outside the 100 m check-in zone`,
+                'error',
+            );
+
+            await refresh();
+
+            return;
+        }
+
+        const checkInResponse = await postJson(`/queue/tickets/${id}/check-in`, {});
+
+        if (!checkInResponse.ok) {
+            const payload = await checkInResponse.json().catch(() => ({}));
+            toast(payload.message ?? 'Check-in failed', 'error');
+
+            return;
+        }
+
+        toast(`${location.ticket_number} checked in (${formatDistance(location.distance_m)} from clinic)`);
+        await refresh();
+    });
+}
+
+/**
+ * Phase 1 simulator: draw a ticket as a patient detected just inside
+ * the 5 km outer perimeter, then verify them by posting simulated
+ * coordinates to the geofence API.
+ */
+async function simulateIncomingPatient(button) {
+    await withSpinner(button, async () => {
+        const response = await postJson('/queue/simulate', {});
+        const payload = await response.json();
+
+        if (!response.ok) {
+            toast(payload.message ?? `Request failed (${response.status})`, 'error');
+
+            return;
+        }
+
+        const coordinates = coordinatesOffsetFromClinic(4500);
+        const locationResponse = await fetch(`/api/tickets/${payload.ticket.uuid}/location`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest',
+            },
+            body: JSON.stringify(coordinates),
+        });
+        const location = await locationResponse.json();
+
+        toast(
+            `${payload.ticket.ticket_number} drawn — patient detected ${formatDistance(location.distance_m)} away`
+            + `${location.outer_geofence_verified ? ' (5 km zone ✓)' : ' (outside 5 km zone!)'}`,
+            location.outer_geofence_verified ? 'info' : 'error',
+        );
+
+        await refresh();
+    });
 }
 
 async function refresh() {
@@ -495,6 +642,15 @@ if (window.Echo) {
         .listen('.QueueTicketVoided', (event) => {
             setWsStatus(true);
             toast(`${event.ticket_number} voided`);
+            refresh();
+        })
+        .listen('.PatientGeofenceChecked', (event) => {
+            setWsStatus(true);
+            toast(
+                `${event.ticket_number}: ${formatDistance(event.distance_m)} away`
+                + `${event.inner_geofence_verified ? ' — 100 m ✓' : (event.outer_geofence_verified ? ' — 5 km ✓' : ' — outside geofence')}`,
+                event.outer_geofence_verified ? 'info' : 'error',
+            );
             refresh();
         });
 

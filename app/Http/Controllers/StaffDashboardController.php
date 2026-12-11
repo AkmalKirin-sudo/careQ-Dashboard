@@ -54,6 +54,7 @@ class StaffDashboardController extends Controller
             'analytics' => $analytics,
             'tickets' => $tickets->map(fn (QueueTicket $ticket) => [
                 'id' => $ticket->id,
+                'uuid' => $ticket->uuid,
                 'ticket_number' => $ticket->ticket_number,
                 'patient_name' => $ticket->patient_name,
                 'state' => $ticket->state?->value,
@@ -65,7 +66,10 @@ class StaffDashboardController extends Controller
 
     /**
      * Phase 1 simulator: draw a new ticket as a patient who has been
-     * verified inside the 5 km outer geofence.
+     * verified inside the 5 km outer geofence. The geofence flags are
+     * NOT set here — the dashboard follows up by POSTing simulated
+     * coordinates to the /api/tickets/{uuid}/location endpoint, which
+     * runs the real verification logic.
      */
     public function simulate(Request $request): JsonResponse
     {
@@ -78,12 +82,13 @@ class StaffDashboardController extends Controller
             clinic: $this->currentClinic(),
             patientName: $validated['patient_name'] ?? fake()->name(),
             patientPhone: $validated['patient_phone'] ?? null,
-            geofence: ['outer_geofence_verified' => true],
             actor: Auth::user(),
             actorType: 'staff',
         );
 
-        return response()->json(['ticket' => $ticket->only(['ticket_number', 'patient_name', 'state'])], 201);
+        return response()->json([
+            'ticket' => $ticket->only(['ticket_number', 'patient_name', 'state', 'uuid']),
+        ], 201);
     }
 
     public function checkIn(Request $request, QueueTicket $ticket): JsonResponse

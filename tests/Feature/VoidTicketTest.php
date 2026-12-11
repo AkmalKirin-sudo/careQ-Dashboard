@@ -35,7 +35,7 @@ class VoidTicketTest extends TestCase
     public function test_staff_cannot_void_tickets(): void
     {
         $staff = User::factory()->create(['clinic_id' => $this->clinic->id, 'role' => UserRole::Staff]);
-        $ticket = $this->stateMachine->issueTicket($this->clinic, 'Patient');
+        $ticket = $this->stateMachine->issueTicket($this->clinic, 'Patient', geofence: ['outer_geofence_verified' => true, 'inner_geofence_verified' => true]);
 
         $response = $this->actingAs($staff)
             ->deleteJson("/queue/tickets/{$ticket->id}", ['reason' => 'Duplicate ticket']);
@@ -47,7 +47,7 @@ class VoidTicketTest extends TestCase
     public function test_admin_can_void_a_ticket_with_reason(): void
     {
         $admin = User::factory()->create(['clinic_id' => $this->clinic->id, 'role' => UserRole::Admin]);
-        $ticket = $this->stateMachine->issueTicket($this->clinic, 'Patient');
+        $ticket = $this->stateMachine->issueTicket($this->clinic, 'Patient', geofence: ['outer_geofence_verified' => true, 'inner_geofence_verified' => true]);
         $ticket = $this->stateMachine->transition($ticket, TicketEvent::CheckIn, 'patient');
 
         $response = $this->actingAs($admin)
@@ -74,7 +74,7 @@ class VoidTicketTest extends TestCase
     public function test_void_reason_is_required(): void
     {
         $admin = User::factory()->create(['clinic_id' => $this->clinic->id, 'role' => UserRole::Admin]);
-        $ticket = $this->stateMachine->issueTicket($this->clinic, 'Patient');
+        $ticket = $this->stateMachine->issueTicket($this->clinic, 'Patient', geofence: ['outer_geofence_verified' => true, 'inner_geofence_verified' => true]);
 
         $response = $this->actingAs($admin)
             ->deleteJson("/queue/tickets/{$ticket->id}", ['reason' => '']);
@@ -87,7 +87,7 @@ class VoidTicketTest extends TestCase
     public function test_voided_ticket_is_excluded_from_dashboard_data(): void
     {
         $admin = User::factory()->create(['clinic_id' => $this->clinic->id, 'role' => UserRole::Admin]);
-        $ticket = $this->stateMachine->issueTicket($this->clinic, 'Patient');
+        $ticket = $this->stateMachine->issueTicket($this->clinic, 'Patient', geofence: ['outer_geofence_verified' => true, 'inner_geofence_verified' => true]);
 
         $this->actingAs($admin)->deleteJson("/queue/tickets/{$ticket->id}", ['reason' => 'Test void']);
 
@@ -117,7 +117,7 @@ class VoidTicketTest extends TestCase
     {
         $admin = User::factory()->create(['clinic_id' => $this->clinic->id, 'role' => UserRole::Admin]);
 
-        $ticket = $this->stateMachine->issueTicket($this->clinic, 'Patient');
+        $ticket = $this->stateMachine->issueTicket($this->clinic, 'Patient', geofence: ['outer_geofence_verified' => true, 'inner_geofence_verified' => true]);
         $ticket = $this->stateMachine->transition($ticket, TicketEvent::CheckIn, 'patient');
         $ticket = $this->stateMachine->transition($ticket, TicketEvent::NoShow, 'staff');
 
@@ -133,7 +133,7 @@ class VoidTicketTest extends TestCase
     {
         $admin = User::factory()->create(['clinic_id' => $this->clinic->id, 'role' => UserRole::Admin]);
 
-        $ticket = $this->stateMachine->issueTicket($this->clinic, 'Audit Patient');
+        $ticket = $this->stateMachine->issueTicket($this->clinic, 'Patient', geofence: ['outer_geofence_verified' => true, 'inner_geofence_verified' => true]);
         $ticket = $this->stateMachine->transition($ticket, TicketEvent::CheckIn, 'patient');
         $this->actingAs($admin)->deleteJson("/queue/tickets/{$ticket->id}", ['reason' => 'Audit check entry']);
 
@@ -164,7 +164,7 @@ class VoidTicketTest extends TestCase
     {
         $admin = User::factory()->create(['clinic_id' => $this->clinic->id, 'role' => UserRole::Admin]);
 
-        $target = $this->stateMachine->issueTicket($this->clinic, 'Zainab binti Ali');
+        $target = $this->stateMachine->issueTicket($this->clinic, 'Zainab binti Ali', geofence: ['outer_geofence_verified' => true, 'inner_geofence_verified' => true]);
         $target = $this->stateMachine->transition($target, TicketEvent::CheckIn, 'patient');
         $other = $this->stateMachine->issueTicket($this->clinic, 'Ahmad Faizal');
 
@@ -185,7 +185,7 @@ class VoidTicketTest extends TestCase
     {
         $admin = User::factory()->create(['clinic_id' => $this->clinic->id, 'role' => UserRole::Admin]);
 
-        $voided = $this->stateMachine->issueTicket($this->clinic, 'Zainab binti Ali');
+        $voided = $this->stateMachine->issueTicket($this->clinic, 'Zainab binti Ali', geofence: ['outer_geofence_verified' => true, 'inner_geofence_verified' => true]);
         $this->actingAs($admin)->deleteJson("/queue/tickets/{$voided->id}", ['reason' => 'Duplicate']);
         $live = $this->stateMachine->issueTicket($this->clinic, 'Zainab binti Omar');
 

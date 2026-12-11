@@ -131,8 +131,11 @@ class QueueStateMachineService
             $ticket->state = $toState;
 
             if ($event === TicketEvent::CheckIn) {
-                $ticket->inner_geofence_verified = true;
-                $ticket->outer_geofence_verified = true;
+                if (! $ticket->inner_geofence_verified) {
+                    throw new InvalidStateTransitionException(
+                        "Ticket [{$ticket->ticket_number}] cannot check in: patient has not been verified inside the {$ticket->clinic->inner_radius_m} m inner geofence."
+                    );
+                }
             }
 
             if ($roomNumber !== null) {

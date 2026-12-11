@@ -3,8 +3,8 @@
 namespace Tests\Feature;
 
 use App\Enums\TicketState;
-use App\Models\QueueTicket;
 use App\Models\User;
+use App\Services\GeofenceService;
 use Database\Seeders\ClinicDemoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -64,14 +64,31 @@ class StaffDashboardTest extends TestCase
         $response->assertJsonPath('ticket.ticket_number', 'A-016');
         $response->assertJsonPath('ticket.state', TicketState::Scheduled->value);
 
+        // Geofence flags are no longer hard-coded — verification happens
+        // through the location endpoint.
+        $this->assertDatabaseHas('queue_tickets', [
+            'patient_name' => 'Simulated Patient',
+            'outer_geofence_verified' => false,
+        ]);
+
+        // Post simulated coordinates ~4.5 km north of the clinic: inside
+        // the outer perimeter, outside the inner one.
+        $uuid = $response->json('ticket.uuid');
+        $clinic = $user->clinic;
+        $coordinates = GeofenceService::coordinatesOffsetFrom($clinic, 4500);
+
+        $locationResponse = $this->postJson("/api/tickets/{$uuid}/location", $coordinates);
+
+        $locationResponse->assertOk();
+        $locationResponse->assertJsonPath('ticket_number', 'A-016');
+        $locationResponse->assertJsonPath('outer_geofence_verified', true);
+        $locationResponse->assertJsonPath('inner_geofence_verified', false);
+        $locationResponse->assertJsonPath('check_in_allowed', false);
+
         $this->assertDatabaseHas('queue_tickets', [
             'patient_name' => 'Simulated Patient',
             'outer_geofence_verified' => true,
+            'inner_geofence_verified' => false,
         ]);
-
-        $this->assertSame(
-            1,
-            QueueTicket::query()->where('patient_name', 'Simulated Patient')->count(),
-        );
     }
 }

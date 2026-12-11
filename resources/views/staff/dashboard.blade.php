@@ -34,12 +34,15 @@
          x-data="careqTabs()"
          data-endpoint="{{ route('dashboard.data') }}"
          data-clinic="{{ $clinic->id }}"
+         data-clinic-lat="{{ $clinic->latitude }}"
+         data-clinic-lon="{{ $clinic->longitude }}"
          data-role="{{ auth()->user()->role->value }}"
          data-moh-target="{{ $mohTarget }}"
          data-summary='{{ json_encode($summary) }}'
          data-analytics='{{ json_encode($analytics) }}'
          data-tickets='{{ json_encode($tickets->map(fn ($t) => [
              'id' => $t->id,
+             'uuid' => $t->uuid,
              'ticket_number' => $t->ticket_number,
              'patient_name' => $t->patient_name,
              'state' => $t->state?->value,
