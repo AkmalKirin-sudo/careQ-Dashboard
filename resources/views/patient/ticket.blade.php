@@ -49,6 +49,8 @@
                     <div class="grid grid-cols-2 gap-2" id="demo-gps-toggle">
                         <button type="button" data-gps="real"
                                 class="rounded-full px-3 py-2 text-xs font-semibold">{{ __('Real Device GPS') }}</button>
+                        <button type="button" data-gps="hospital"
+                                class="rounded-full px-3 py-2 text-xs font-semibold">{{ __('Jasin Hospital') }}</button>
                         <button type="button" data-gps="2800"
                                 class="rounded-full px-3 py-2 text-xs font-semibold">{{ __('Simulated 2.8 km') }}</button>
                         <button type="button" data-gps="45"

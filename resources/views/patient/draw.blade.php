@@ -68,6 +68,9 @@
                         <button type="button" @click="gpsSource = 'real'"
                                 :class="gpsSource === 'real' ? 'bg-careq-900 text-white' : 'bg-white text-gray-600 ring-1 ring-gray-200'"
                                 class="rounded-full px-3 py-2 text-xs font-semibold transition">{{ __('Real Device GPS') }}</button>
+                        <button type="button" @click="gpsSource = 'hospital'"
+                                :class="gpsSource === 'hospital' ? 'bg-careq-900 text-white' : 'bg-careq-100 text-careq-900 ring-1 ring-careq-200'"
+                                class="rounded-full px-3 py-2 text-xs font-semibold transition">{{ __('Jasin Hospital') }}</button>
                         <button type="button" @click="gpsSource = '2800'"
                                 :class="gpsSource === '2800' ? 'bg-careq-900 text-white' : 'bg-careq-100 text-careq-900 ring-1 ring-careq-200'"
                                 class="rounded-full px-3 py-2 text-xs font-semibold transition">{{ __('Simulated 2.8 km') }}</button>

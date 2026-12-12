@@ -30,14 +30,23 @@ const coordinatesFromOffset = (clinicLat, clinicLon, meters) => ({
     longitude: clinicLon,
 });
 
+const HOSPITAL_COORDINATES = { latitude: 2.30445, longitude: 102.43046 };
+
 /**
  * Resolves the patient's current coordinates: either the real device
- * GPS (W3C Geolocation API) or a viva-demo preset. The chosen source
- * only populates the (lat, lon) sent to the backend — the server-side
- * Haversine verification always runs for real.
+ * GPS (W3C Geolocation API), a viva-demo preset, or the real Jasin
+ * Hospital coordinates (an adjacent landmark ~620 m from the clinic).
+ * The chosen source only populates the (lat, lon) sent to the backend —
+ * the server-side Haversine verification always runs for real.
  */
 const getPatientCoordinates = () => new Promise((resolve, reject) => {
     const source = window.__careqGpsSource;
+
+    if (source === 'hospital') {
+        resolve({ ...HOSPITAL_COORDINATES });
+
+        return;
+    }
 
     if (source !== 'real') {
         const clinicLat = Number(document.querySelector('[data-clinic-lat]')?.dataset.clinicLat ?? 0);
@@ -137,6 +146,11 @@ window.patientDraw = (isDemo) => ({
         const clinics = JSON.parse(document.getElementById('draw-form')?.dataset.clinics ?? '[]');
         const clinic = clinics.find((c) => c.id == this.form.clinic_id)
             ?? { lat: 0, lon: 0 };
+
+        if (this.gpsSource === 'hospital') {
+            // Real adjacent landmark: Jasin Hospital (~620 m away).
+            return { ...HOSPITAL_COORDINATES };
+        }
 
         if (isDemo && this.gpsSource !== 'real') {
             return coordinatesFromOffset(clinic.lat, clinic.lon, Number(this.gpsSource));
