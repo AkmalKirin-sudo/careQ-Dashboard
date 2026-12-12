@@ -42,23 +42,22 @@
                 {{ __('Last updated') }} <span id="last-updated" class="font-medium tabular-nums text-gray-500">—</span>
             </p>
 
-            @if (request()->boolean('demo'))
-                <div class="rounded-xl border border-dashed border-careq-300 bg-careq-50/60 px-4 py-3 mb-5">
-                    <p class="text-[11px] font-semibold uppercase tracking-widest text-careq-500 mb-2">{{ __('Viva Demo GPS Toggle') }}</p>
-                    <div class="grid grid-cols-2 gap-2" id="demo-gps-toggle">
-                        <button type="button" data-gps="real"
-                                class="rounded-full px-3 py-2 text-xs font-semibold">{{ __('Real Device GPS') }}</button>
-                        <button type="button" data-gps="hospital"
-                                class="rounded-full px-3 py-2 text-xs font-semibold">{{ __('Jasin Hospital') }}</button>
-                        <button type="button" data-gps="2800"
-                                class="rounded-full px-3 py-2 text-xs font-semibold">{{ __('Simulated 2.8 km') }}</button>
-                        <button type="button" data-gps="45"
-                                class="rounded-full px-3 py-2 text-xs font-semibold">{{ __('Simulated 45 m') }}</button>
-                        <button type="button" data-gps="6500"
-                                class="rounded-full px-3 py-2 text-xs font-semibold">{{ __('Simulated 6.5 km') }}</button>
-                    </div>
+            {{-- Viva demo GPS source (always available) --}}
+            <div class="rounded-xl border border-dashed border-careq-300 bg-careq-50/60 px-4 py-3 mb-5">
+                <p class="text-[11px] font-semibold uppercase tracking-widest text-careq-500">{{ __('Viva Demo GPS Toggle') }}</p>
+                <div class="mt-2 grid grid-cols-2 gap-2" id="demo-gps-toggle">
+                    <button type="button" data-gps="real"
+                            class="rounded-full px-3 py-2 text-xs font-semibold">{{ __('Real Device GPS') }}</button>
+                    <button type="button" data-gps="hospital"
+                            class="rounded-full px-3 py-2 text-xs font-semibold">{{ __('Jasin Hospital') }}</button>
+                    <button type="button" data-gps="3000"
+                            class="rounded-full px-3 py-2 text-xs font-semibold">{{ __('Simulated 3 km') }}</button>
+                    <button type="button" data-gps="40"
+                            class="rounded-full px-3 py-2 text-xs font-semibold">{{ __('Simulated 40 m') }}</button>
+                    <button type="button" data-gps="6500"
+                            class="rounded-full px-3 py-2 text-xs font-semibold col-span-2">{{ __('Simulated 6.5 km') }}</button>
                 </div>
-            @endif
+            </div>
 
             {{-- Queue progress metrics --}}
             <section id="metrics" class="grid grid-cols-3 gap-3">

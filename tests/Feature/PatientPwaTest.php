@@ -211,17 +211,20 @@ class PatientPwaTest extends TestCase
         $this->get('/queue/ticket/unknown-uuid')->assertNotFound();
     }
 
-    public function test_draw_page_lists_clinics_and_hides_demo_toggle_by_default(): void
+    public function test_draw_page_lists_clinics_and_shows_the_demo_toggle(): void
     {
         $response = $this->get('/queue');
 
         $response->assertOk();
         $response->assertSee($this->clinic->name);
-        $response->assertDontSee('Viva Demo GPS Toggle');
+        $response->assertSee('Viva Demo GPS Toggle');
+        $response->assertSee('Simulated 3 km');
+        $response->assertSee('Simulated 40 m');
     }
 
-    public function test_demo_mode_reveals_the_gps_toggle(): void
+    public function test_demo_mode_is_no_longer_required_for_the_gps_toggle(): void
     {
+        // Kept as a regression guard for the ?demo=1 deep link.
         $response = $this->get('/queue?demo=1');
 
         $response->assertOk();

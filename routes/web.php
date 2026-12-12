@@ -3,12 +3,20 @@
 use App\Http\Controllers\PatientPwaController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\StaffDashboardController;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 require __DIR__.'/patient.php';
 
-// The patient PWA is the front door: patients simply open the domain.
-Route::get('/', [PatientPwaController::class, 'drawForm'])->name('patient.queue');
+// Domain-aware entry: the careq-ticket.* host serves the patient PWA
+// draw page; every other host (staff) goes to the dashboard.
+Route::get('/', function (Request $request) {
+    if (str_contains($request->host(), 'ticket')) {
+        return app(PatientPwaController::class)->drawForm($request);
+    }
+
+    return redirect()->route('dashboard');
+})->name('entry');
 
 // Marketing/about page for the staff-side story.
 Route::get('/about', function () {

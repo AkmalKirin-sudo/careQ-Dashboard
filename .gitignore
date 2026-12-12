@@ -2,6 +2,7 @@
 .env.backup
 .env.production
 app.yaml
+app-ticket.yaml
 .phpactor.json
 .phpunit.result.cache
 /.node-version

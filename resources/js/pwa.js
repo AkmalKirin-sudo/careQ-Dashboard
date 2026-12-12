@@ -154,7 +154,7 @@ window.patientDraw = (isDemo) => ({
             return { ...HOSPITAL_COORDINATES };
         }
 
-        if (isDemo && this.gpsSource !== 'real') {
+        if (this.gpsSource !== 'real') {
             return coordinatesFromOffset(clinic.lat, clinic.lon, Number(this.gpsSource));
         }
 

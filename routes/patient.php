@@ -16,8 +16,9 @@ use Illuminate\Support\Facades\Route;
 */
 
 Route::prefix('queue')->group(function () {
-    // Alias of the root draw page (the root is the canonical URL).
-    Route::get('/', [PatientPwaController::class, 'drawForm']);
+    // Canonical patient draw page (also served at the root of the
+    // careq-ticket.* domain via the host-aware entry route).
+    Route::get('/', [PatientPwaController::class, 'drawForm'])->name('patient.queue');
     Route::get('/ticket/{uuid}', [PatientPwaController::class, 'ticketPage'])->name('patient.ticket');
 });
 

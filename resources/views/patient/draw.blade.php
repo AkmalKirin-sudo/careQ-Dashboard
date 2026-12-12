@@ -94,29 +94,27 @@
             {{-- Error box --}}
             <div id="error-box" class="hidden rounded-xl bg-rose-50 ring-1 ring-rose-200 px-4 py-3 text-sm text-rose-700"></div>
 
-            {{-- Viva demo GPS source --}}
-            @if ($demo)
-                <div class="rounded-xl border border-dashed border-careq-300 bg-careq-50/60 px-4 py-3">
-                    <p class="text-[11px] font-semibold uppercase tracking-widest text-careq-500">{{ __('Viva Demo GPS Toggle') }}</p>
-                    <div class="mt-2 grid grid-cols-2 gap-2">
-                        <button type="button" @click="gpsSource = 'real'"
-                                :class="gpsSource === 'real' ? 'bg-careq-900 text-white' : 'bg-white text-gray-600 ring-1 ring-gray-200'"
-                                class="rounded-full px-3 py-2 text-xs font-semibold transition">{{ __('Real Device GPS') }}</button>
-                        <button type="button" @click="gpsSource = 'hospital'"
-                                :class="gpsSource === 'hospital' ? 'bg-careq-900 text-white' : 'bg-careq-100 text-careq-900 ring-1 ring-careq-200'"
-                                class="rounded-full px-3 py-2 text-xs font-semibold transition">{{ __('Jasin Hospital') }}</button>
-                        <button type="button" @click="gpsSource = '2800'"
-                                :class="gpsSource === '2800' ? 'bg-careq-900 text-white' : 'bg-careq-100 text-careq-900 ring-1 ring-careq-200'"
-                                class="rounded-full px-3 py-2 text-xs font-semibold transition">{{ __('Simulated 2.8 km') }}</button>
-                        <button type="button" @click="gpsSource = '45'"
-                                :class="gpsSource === '45' ? 'bg-careq-900 text-white' : 'bg-careq-100 text-careq-900 ring-1 ring-careq-200'"
-                                class="rounded-full px-3 py-2 text-xs font-semibold transition">{{ __('Simulated 45 m') }}</button>
-                        <button type="button" @click="gpsSource = '6500'"
-                                :class="gpsSource === '6500' ? 'bg-rose-600 text-white' : 'bg-rose-50 text-rose-600 ring-1 ring-rose-200'"
-                                class="rounded-full px-3 py-2 text-xs font-semibold transition">{{ __('Simulated 6.5 km') }}</button>
-                    </div>
+            {{-- Viva demo GPS source (always available) --}}
+            <div class="rounded-xl border border-dashed border-careq-300 bg-careq-50/60 px-4 py-3">
+                <p class="text-[11px] font-semibold uppercase tracking-widest text-careq-500">{{ __('Viva Demo GPS Toggle') }}</p>
+                <div class="mt-2 grid grid-cols-2 gap-2">
+                    <button type="button" @click="setGpsSource('real')"
+                            :class="gpsSource === 'real' ? 'bg-careq-900 text-white' : 'bg-white text-gray-600 ring-1 ring-gray-200'"
+                            class="rounded-full px-3 py-2 text-xs font-semibold transition">{{ __('Real Device GPS') }}</button>
+                    <button type="button" @click="setGpsSource('hospital')"
+                            :class="gpsSource === 'hospital' ? 'bg-careq-900 text-white' : 'bg-careq-100 text-careq-900 ring-1 ring-careq-200'"
+                            class="rounded-full px-3 py-2 text-xs font-semibold transition">{{ __('Jasin Hospital') }}</button>
+                    <button type="button" @click="setGpsSource('3000')"
+                            :class="gpsSource === '3000' ? 'bg-careq-900 text-white' : 'bg-careq-100 text-careq-900 ring-1 ring-careq-200'"
+                            class="rounded-full px-3 py-2 text-xs font-semibold transition">{{ __('Simulated 3 km') }}</button>
+                    <button type="button" @click="setGpsSource('40')"
+                            :class="gpsSource === '40' ? 'bg-careq-900 text-white' : 'bg-careq-100 text-careq-900 ring-1 ring-careq-200'"
+                            class="rounded-full px-3 py-2 text-xs font-semibold transition">{{ __('Simulated 40 m') }}</button>
+                    <button type="button" @click="setGpsSource('6500')"
+                            :class="gpsSource === '6500' ? 'bg-rose-600 text-white' : 'bg-rose-50 text-rose-600 ring-1 ring-rose-200'"
+                            class="rounded-full px-3 py-2 text-xs font-semibold transition col-span-2">{{ __('Simulated 6.5 km') }}</button>
                 </div>
-            @endif
+            </div>
 
             <button type="submit" id="draw-button"
                     class="w-full inline-flex items-center justify-center gap-2 rounded-full bg-careq-900 px-6 py-4 text-sm font-bold text-white shadow-sm shadow-careq-900/30 hover:bg-careq-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-careq-500 focus-visible:ring-offset-2 transition disabled:opacity-50 disabled:cursor-not-allowed">
