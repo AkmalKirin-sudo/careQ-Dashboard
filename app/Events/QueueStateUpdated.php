@@ -20,7 +20,12 @@ class QueueStateUpdated implements ShouldBroadcastNow
 
     /**
      * Public clinic channel (staff dashboard & waiting-room screens)
-     * plus a private per-ticket channel (Phase 2 patient PWA).
+     * plus a per-ticket channel for the patient PWA.
+     *
+     * The ticket channel is public by design: the ticket UUID is an
+     * unguessable capability token that only the patient holding the
+     * ticket can know — no account or login is required (zero-install
+     * patient experience).
      *
      * @return array<int, Channel>
      */
@@ -28,7 +33,7 @@ class QueueStateUpdated implements ShouldBroadcastNow
     {
         return [
             new Channel('clinic.'.$this->ticket->clinic_id.'.queue'),
-            new PrivateChannel('ticket.'.$this->ticket->uuid),
+            new Channel('ticket.'.$this->ticket->uuid),
         ];
     }
 

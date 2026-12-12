@@ -7,12 +7,8 @@ Broadcast::channel('App.Models.User.{id}', function ($user, $id) {
 });
 
 /*
- * Private per-ticket channel for the Phase 2 patient PWA.
- *
- * Phase 1: any authenticated clinic staff member may subscribe (for
- * debugging). In Phase 2 this will additionally authorize the patient
- * holding a signed ticket token instead of a user session.
+ * The per-ticket channel (ticket.{uuid}) used by the patient PWA is a
+ * public channel secured by capability: the ticket UUID is an
+ * unguessable token that only the patient holding the ticket knows, so
+ * no authorization callback is required (patients have no accounts).
  */
-Broadcast::channel('ticket.{uuid}', function ($user, string $uuid) {
-    return (bool) $user;
-});
