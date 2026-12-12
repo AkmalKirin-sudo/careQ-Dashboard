@@ -23,6 +23,7 @@
         "@laravel/multiplex": "^0.4.1"
     },
     "dependencies": {
-        "chart.js": "^4.6.3"
+        "chart.js": "^4.6.3",
+        "qrcode": "^1.5.4"
     }
 }

@@ -152,6 +152,31 @@ class PatientPwaTest extends TestCase
         $response->assertForbidden();
     }
 
+    public function test_anonymous_check_in_from_qr_shared_ticket_is_allowed_and_adopts_the_session(): void
+    {
+        // A family member scans the QR code and checks in on a device
+        // with no session_token — allowed (the 100 m geofence is the
+        // real gate), and the device adopts the patient's session.
+        $drawResponse = $this->draw(name: 'Grandma Patient');
+        $uuid = $drawResponse->json('ticket.uuid');
+
+        $coordinates = GeofenceService::coordinatesOffsetFrom($this->clinic, 45);
+
+        $response = $this->postJson("/api/pwa/tickets/{$uuid}/check-in", [
+            'session_token' => '',
+            'latitude' => $coordinates['latitude'],
+            'longitude' => $coordinates['longitude'],
+        ]);
+
+        $response->assertOk();
+        $response->assertJsonPath('state', 'waiting');
+
+        $this->assertDatabaseHas('queue_tickets', [
+            'uuid' => $uuid,
+            'state' => 'waiting',
+        ]);
+    }
+
     public function test_status_endpoint_returns_ticket_and_metrics(): void
     {
         $drawResponse = $this->draw(name: 'Status Patient');

@@ -125,6 +125,13 @@
                 </a>
             </section>
 
+            {{-- QR: reopen on another device --}}
+            <section id="qr-section" class="hidden rounded-2xl bg-white shadow-sm ring-1 ring-gray-100 p-5 text-center">
+                <h2 class="text-sm font-bold text-careq-900">{{ __('Reopen on another device') }}</h2>
+                <p class="mt-1 text-xs text-gray-500">{{ __('Scan this code with another phone or tablet to track this ticket there.') }}</p>
+                <img id="qr-image" alt="{{ __('Ticket QR code') }}" class="mx-auto mt-3 rounded-xl ring-1 ring-gray-100">
+            </section>
+
             {{-- Notification permission --}}
             <section class="rounded-2xl bg-white shadow-sm ring-1 ring-gray-100 p-5 flex items-center justify-between gap-3">
                 <p class="text-xs text-gray-500">{{ __('Get an instant alert when it is your turn.') }}</p>

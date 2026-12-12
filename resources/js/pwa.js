@@ -9,6 +9,8 @@
  * - Service worker registration (offline shell)
  */
 
+import QRCode from 'qrcode';
+
 const METERS_PER_DEGREE_LATITUDE = 111320;
 
 const STATE_META = {
@@ -385,6 +387,7 @@ if (ticketPage) {
         toggle('your-turn-overlay', state === 'engaged');
         toggle('completed-card', state === 'completed');
         toggle('missed-card', state === 'missed');
+        toggle('qr-section', ['scheduled', 'waiting', 'engaged'].includes(state));
     };
 
     const renderGeofence = (flags) => {
@@ -455,6 +458,27 @@ if (ticketPage) {
 
     const checkInButton = document.getElementById('checkin-button');
 
+    /* ---------------- QR: reopen this ticket on any device ---------- */
+
+    const renderQr = () => {
+        const qrImage = document.getElementById('qr-image');
+
+        if (!qrImage) {
+            return;
+        }
+
+        QRCode.toDataURL(window.location.origin + `/queue/ticket/${uuid}`, {
+            width: 240,
+            margin: 1,
+            color: { dark: '#161D6F', light: '#ffffff' },
+        })
+            .then((dataUrl) => {
+                qrImage.src = dataUrl;
+                document.getElementById('qr-section')?.classList.remove('hidden');
+            })
+            .catch(() => {});
+    };
+
     if (checkInButton) {
         checkInButton.addEventListener('click', async () => {
             const originalHTML = checkInButton.innerHTML;
@@ -489,6 +513,13 @@ if (ticketPage) {
                     }
 
                     return;
+                }
+
+                // Anonymous (QR-shared) devices adopt the patient's
+                // session so they can manage the ticket from now on.
+                if (payload.session_token) {
+                    localStorage.setItem('careq_session_token', payload.session_token);
+                    localStorage.setItem('careq_ticket_uuid', uuid);
                 }
 
                 toast(payload.message ?? 'Checked in!');
@@ -647,6 +678,7 @@ if (ticketPage) {
     }, 5000);
 
     loadStatus();
+    renderQr();
 }
 
 const touchLastUpdated = () => {

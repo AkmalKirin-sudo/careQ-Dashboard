@@ -138,7 +138,7 @@ class PatientPwaController extends Controller
     public function checkIn(Request $request, string $uuid): JsonResponse
     {
         $validated = $request->validate([
-            'session_token' => ['required', 'string'],
+            'session_token' => ['nullable', 'string'],
             'latitude' => ['required', 'numeric', 'between:-90,90'],
             'longitude' => ['required', 'numeric', 'between:-180,180'],
         ]);
@@ -147,10 +147,20 @@ class PatientPwaController extends Controller
             ->where('uuid', $uuid)
             ->firstOrFail();
 
-        $patient = Patient::query()->where('session_token', $validated['session_token'])->first();
+        $patient = null;
 
-        if (! $patient || $patient->id !== $ticket->patient_id) {
-            return response()->json(['message' => 'This ticket does not belong to your session.'], 403);
+        // A provided token that is unknown or belongs to a DIFFERENT
+        // patient is rejected (queue-jumping guard). No token at all is
+        // allowed: e.g. a family member checking in via the QR-shared
+        // ticket — the 100 m geofence is the real security gate.
+        if (filled($validated['session_token'])) {
+            $patient = Patient::query()
+                ->where('session_token', $validated['session_token'])
+                ->first();
+
+            if (! $patient || $patient->id !== $ticket->patient_id) {
+                return response()->json(['message' => 'This ticket does not belong to your session.'], 403);
+            }
         }
 
         if ($ticket->state !== TicketState::Scheduled) {
@@ -176,9 +186,12 @@ class PatientPwaController extends Controller
 
         $ticket = $this->stateMachine->transition($ticket, TicketEvent::CheckIn, 'patient');
 
+        // Let anonymous (QR-shared) devices adopt the patient's session
+        // so they can continue tracking and manage the ticket later.
         return response()->json([
             'message' => 'Checked in — you are now in the On-Site Ready queue.',
             'state' => $ticket->state->value,
+            'session_token' => $ticket->patient->session_token,
         ]);
     }
 
