@@ -183,6 +183,49 @@ class PatientPwaController extends Controller
     }
 
     /**
+     * Public live-queue snapshot for a clinic's display board — shown
+     * on the PWA draw page BEFORE a patient joins. Only ticket numbers
+     * are exposed publicly (never patient names or contact details).
+     */
+    public function queueSnapshot(Clinic $clinic): JsonResponse
+    {
+        $tickets = QueueTicket::query()
+            ->where('clinic_id', $clinic->id)
+            ->whereDate('queue_date', now()->toDateString())
+            ->with('room')
+            ->get();
+
+        $serving = $tickets
+            ->where('state', TicketState::Engaged)
+            ->sortByDesc('engaged_at')
+            ->map(fn (QueueTicket $ticket) => [
+                'ticket_number' => $ticket->ticket_number,
+                'room_number' => $ticket->room?->room_number,
+            ])
+            ->values();
+
+        $nextUp = $tickets
+            ->where('state', TicketState::Waiting)
+            ->sortBy('sequence_number')
+            ->take(5)
+            ->map(fn (QueueTicket $ticket) => ['ticket_number' => $ticket->ticket_number])
+            ->values();
+
+        $counts = collect(TicketState::cases())
+            ->mapWithKeys(fn (TicketState $state) => [
+                $state->value => $tickets->where('state', $state)->count(),
+            ]);
+
+        return response()->json([
+            'clinic_name' => $clinic->name,
+            'counts' => $counts,
+            'serving' => $serving,
+            'next_up' => $nextUp,
+            'server_timestamp' => now()->toIso8601String(),
+        ]);
+    }
+
+    /**
      * Queue progress metrics for the patient's digital card.
      *
      * @return array{waiting_ahead: int, waiting_total: int, engaged: int}

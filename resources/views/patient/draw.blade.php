@@ -23,6 +23,40 @@
             </a>
         </section>
 
+        {{-- Live queue board for the selected clinic --}}
+        <section id="live-queue-card" class="rounded-2xl bg-careq-900 text-white shadow-lg shadow-careq-900/30 p-6">
+            <div class="flex items-center justify-between">
+                <h2 class="text-sm font-bold uppercase tracking-widest text-careq-200">{{ __('Live Queue') }}</h2>
+                <span id="lq-dot" class="h-2.5 w-2.5 rounded-full bg-amber-400"></span>
+            </div>
+            <p id="lq-clinic" class="mt-1 text-sm text-careq-100/80">—</p>
+
+            <div class="mt-4 grid grid-cols-3 gap-3 text-center">
+                <div class="rounded-xl bg-white/10 px-2 py-3">
+                    <div id="lq-count-waiting" class="text-2xl font-extrabold text-careq-200 tabular-nums">—</div>
+                    <div class="text-[10px] uppercase tracking-wide text-careq-100/70">{{ __('Waiting') }}</div>
+                </div>
+                <div class="rounded-xl bg-white/10 px-2 py-3">
+                    <div id="lq-count-engaged" class="text-2xl font-extrabold text-careq-200 tabular-nums">—</div>
+                    <div class="text-[10px] uppercase tracking-wide text-careq-100/70">{{ __('In room') }}</div>
+                </div>
+                <div class="rounded-xl bg-white/10 px-2 py-3">
+                    <div id="lq-count-scheduled" class="text-2xl font-extrabold text-careq-200 tabular-nums">—</div>
+                    <div class="text-[10px] uppercase tracking-wide text-careq-100/70">{{ __('Off-site') }}</div>
+                </div>
+            </div>
+
+            <div class="mt-4">
+                <p class="text-[10px] font-semibold uppercase tracking-widest text-careq-200">{{ __('Now serving') }}</p>
+                <div id="lq-serving" class="mt-2 space-y-1.5 text-sm"></div>
+            </div>
+
+            <div class="mt-4">
+                <p class="text-[10px] font-semibold uppercase tracking-widest text-careq-200">{{ __('Next up') }}</p>
+                <div id="lq-next-up" class="mt-2 text-sm text-careq-100/90"></div>
+            </div>
+        </section>
+
         {{-- Draw form --}}
         <form id="draw-form" x-show="!ticketDrawn" @submit.prevent="submitDraw" data-clinics='{{ json_encode($clinics->map(fn ($c) => ['id' => $c->id, 'lat' => (float) $c->latitude, 'lon' => (float) $c->longitude])) }}'
               class="rounded-2xl bg-white shadow-sm ring-1 ring-gray-100 p-6 space-y-5">

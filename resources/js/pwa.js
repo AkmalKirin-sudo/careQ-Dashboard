@@ -240,6 +240,115 @@ window.patientDraw = (isDemo) => ({
 });
 
 /* ------------------------------------------------------------------ */
+/* Draw page: live queue board for the selected clinic                 */
+/* ------------------------------------------------------------------ */
+
+const escapeHtml = (value) => {
+    const div = document.createElement('div');
+    div.textContent = value ?? '';
+
+    return div.innerHTML;
+};
+
+if (drawPage) {
+    const clinicSelect = document.getElementById('clinic_id');
+    const lqDot = document.getElementById('lq-dot');
+    let lqWsConnected = false;
+    let lqSubscribedClinicId = null;
+
+    const setLqStatus = (connected) => {
+        lqWsConnected = connected;
+        lqDot?.classList.toggle('bg-emerald-400', connected);
+        lqDot?.classList.toggle('bg-amber-400', !connected);
+    };
+
+    const renderLiveQueue = (data) => {
+        document.getElementById('lq-clinic').textContent = data.clinic_name;
+        document.getElementById('lq-count-waiting').textContent = data.counts.waiting;
+        document.getElementById('lq-count-engaged').textContent = data.counts.engaged;
+        document.getElementById('lq-count-scheduled').textContent = data.counts.scheduled;
+
+        const serving = document.getElementById('lq-serving');
+        serving.innerHTML = data.serving.length
+            ? data.serving.map((item) => `
+                <div class="flex items-center justify-between rounded-lg bg-white/10 px-3 py-2">
+                    <span class="font-bold tabular-nums">${escapeHtml(item.ticket_number)}</span>
+                    <span class="text-xs text-careq-100/80">${escapeHtml(item.room_number ?? '—')}</span>
+                </div>`).join('')
+            : '<div class="text-careq-100/60 text-xs py-1">Nobody is in a consultation room right now.</div>';
+
+        const nextUp = document.getElementById('lq-next-up');
+        nextUp.innerHTML = data.next_up.length
+            ? data.next_up.map((item) => `<span class="inline-block rounded-full bg-white/10 px-3 py-1 me-1.5 mb-1 text-xs font-semibold tabular-nums">${escapeHtml(item.ticket_number)}</span>`).join('')
+            : '<span class="text-careq-100/60 text-xs">Queue is empty — draw a ticket to be first!</span>';
+    };
+
+    const loadLiveQueue = async (clinicId) => {
+        try {
+            const response = await fetch(`/api/pwa/queue/${clinicId}`, {
+                headers: { Accept: 'application/json' },
+            });
+
+            if (response.ok) {
+                renderLiveQueue(await response.json());
+            }
+        } catch (error) {
+            // Silent: retried by polling / next event.
+        }
+    };
+
+    const subscribeClinicBoard = (clinicId) => {
+        if (!window.Echo || !clinicId || lqSubscribedClinicId === Number(clinicId)) {
+            return;
+        }
+
+        if (lqSubscribedClinicId) {
+            window.Echo.leave(`clinic.${lqSubscribedClinicId}.queue`);
+        }
+
+        lqSubscribedClinicId = Number(clinicId);
+
+        window.Echo.channel(`clinic.${clinicId}.queue`)
+            .listen('.QueueStateUpdated', () => {
+                setLqStatus(true);
+                loadLiveQueue(clinicId);
+            })
+            .listen('.PatientGeofenceChecked', () => {
+                setLqStatus(true);
+                loadLiveQueue(clinicId);
+            })
+            .listen('.QueueTicketVoided', () => {
+                setLqStatus(true);
+                loadLiveQueue(clinicId);
+            });
+    };
+
+    const refreshBoard = () => {
+        const clinicId = clinicSelect?.value;
+
+        if (clinicId) {
+            loadLiveQueue(clinicId);
+            subscribeClinicBoard(clinicId);
+        }
+    };
+
+    clinicSelect?.addEventListener('change', refreshBoard);
+    refreshBoard();
+
+    // Polling fallback when no WebSocket connection is available.
+    setInterval(() => {
+        if (!lqWsConnected) {
+            refreshBoard();
+        }
+    }, 5000);
+
+    window.Echo?.connector?.pusher?.connection
+        ?.bind('connected', () => setLqStatus(true));
+    window.Echo?.connector?.pusher?.connection
+        ?.bind('disconnected', () => setLqStatus(false));
+}
+
+/* ------------------------------------------------------------------ */
 /* Live ticket card (step 2-5)                                         */
 /* ------------------------------------------------------------------ */
 
