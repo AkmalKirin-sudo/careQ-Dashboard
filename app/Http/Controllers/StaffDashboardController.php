@@ -63,7 +63,13 @@ class StaffDashboardController extends Controller
                 'state' => $ticket->state?->value,
                 'room_id' => $ticket->room_id,
                 'room_number' => $ticket->room?->room_number,
+                'scheduled_at' => $ticket->scheduled_at?->toIso8601String(),
                 'checked_in_at' => $ticket->checked_in_at?->toIso8601String(),
+                'engaged_at' => $ticket->engaged_at?->toIso8601String(),
+                'completed_at' => $ticket->completed_at?->toIso8601String(),
+                'missed_at' => $ticket->missed_at?->toIso8601String(),
+                'outer_geofence_verified' => (bool) $ticket->outer_geofence_verified,
+                'inner_geofence_verified' => (bool) $ticket->inner_geofence_verified,
             ]),
         ]);
     }

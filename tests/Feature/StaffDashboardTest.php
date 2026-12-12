@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Enums\TicketState;
 use App\Models\Patient;
+use App\Models\QueueTicket;
 use App\Models\User;
 use App\Services\GeofenceService;
 use Database\Seeders\ClinicDemoSeeder;
@@ -48,9 +49,49 @@ class StaffDashboardTest extends TestCase
             'summary' => ['scheduled', 'waiting', 'engaged', 'completed', 'missed'],
             'analytics' => ['mean_wait_minutes', 'no_show_ratio', 'moh_target', 'hourly'],
             'tickets' => [
-                '*' => ['id', 'ticket_number', 'patient_name', 'state', 'room_number', 'checked_in_at'],
+                '*' => [
+                    'id',
+                    'ticket_number',
+                    'patient_name',
+                    'state',
+                    'room_number',
+                    'checked_in_at',
+                    'scheduled_at',
+                    'engaged_at',
+                    'completed_at',
+                    'missed_at',
+                    'outer_geofence_verified',
+                    'inner_geofence_verified',
+                ],
             ],
         ]);
+    }
+
+    public function test_dashboard_data_includes_geofence_flags_and_timestamps_after_finish(): void
+    {
+        $this->seed(ClinicDemoSeeder::class);
+
+        $user = User::query()->where('email', 'staff@careq.test')->firstOrFail();
+
+        $ticket = QueueTicket::query()
+            ->where('state', TicketState::Engaged)
+            ->firstOrFail();
+
+        $this->actingAs($user)->postJson("/queue/tickets/{$ticket->id}/finish")->assertOk();
+
+        $response = $this->actingAs($user)->getJson('/dashboard/data');
+
+        $response->assertOk();
+
+        $payload = $response->json('tickets');
+
+        $finished = collect($payload)->firstWhere('id', $ticket->id);
+
+        $this->assertSame('completed', $finished['state']);
+        $this->assertNotNull($finished['completed_at']);
+        $this->assertNotNull($finished['scheduled_at']);
+        $this->assertIsBool($finished['outer_geofence_verified']);
+        $this->assertIsBool($finished['inner_geofence_verified']);
     }
 
     public function test_simulating_an_incoming_patient_draws_a_new_ticket(): void

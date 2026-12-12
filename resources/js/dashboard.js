@@ -395,6 +395,18 @@ const ACTION_ENDPOINTS = {
     void: { method: 'DELETE', url: (id) => `/queue/tickets/${id}` },
 };
 
+/**
+ * Resulting FSM state of each staff action — used for the optimistic
+ * local update so the table re-renders the moment the action succeeds
+ * instead of waiting for the WebSocket broadcast round trip.
+ */
+const ACTION_RESULT_STATE = {
+    finish: 'completed',
+    timeout: 'missed',
+    'no-show': 'missed',
+    call: 'engaged',
+};
+
 const SPINNER = '<svg class="h-3.5 w-3.5 animate-spin" fill="none" viewBox="0 0 24 24" aria-hidden="true"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/><path class="opacity-90" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"/></svg>';
 
 async function postJson(url, body = {}) {
@@ -478,9 +490,61 @@ async function triggerAction(button) {
                 toast(payload.message);
             }
 
+            applyLocalTransition(action, id);
             await refresh();
+            // Safety net: if this refresh raced the DB commit, the
+            // next authoritative snapshot re-syncs the table.
+            setTimeout(() => refresh(), 1500);
         }
     });
+}
+
+/**
+ * Optimistic update: move the ticket to its resulting FSM state in
+ * the local store and re-render immediately, so the table never waits
+ * for the WebSocket round trip (which can lag 2-3 s on hosts far from
+ * the Pusher API). The refresh() that follows reconciles with the
+ * authoritative server snapshot.
+ */
+function applyLocalTransition(action, id) {
+    const newState = ACTION_RESULT_STATE[action];
+
+    if (!newState) {
+        return;
+    }
+
+    const ticket = state.tickets.find((t) => t.id === Number(id));
+
+    if (!ticket) {
+        return;
+    }
+
+    ticket.state = newState;
+
+    if (action === 'call' && body_room_id_for(id)) {
+        ticket.room_id = body_room_id_for(id);
+    }
+
+    const counts = {};
+
+    for (const t of state.tickets) {
+        counts[t.state] = (counts[t.state] ?? 0) + 1;
+    }
+
+    state.summary = { ...state.summary, ...counts };
+
+    renderKpis();
+    renderTickets();
+}
+
+/**
+ * Resolve the room selector value for a ticket row (mirrors the body
+ * used by the call action) so the optimistic update shows the room.
+ */
+function body_room_id_for(id) {
+    const roomId = Number(document.querySelector(`[data-room-for="${id}"]`)?.value ?? state.rooms[0]?.id);
+
+    return Number.isFinite(roomId) ? roomId : null;
 }
 
 /* ------------------------------------------------------------------ */
