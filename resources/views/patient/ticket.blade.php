@@ -7,8 +7,7 @@
          data-uuid="{{ $ticket->uuid }}"
          data-clinic-lat="{{ $clinic->latitude }}"
          data-clinic-lon="{{ $clinic->longitude }}"
-         data-demo="{{ request()->boolean('demo') ? '1' : '0' }}"
-         x-data="patientTicket()" class="space-y-5">
+         data-demo="{{ request()->boolean('demo') ? '1' : '0' }}" class="space-y-5">
 
         {{-- Voided / cancelled by clinic --}}
         @if ($voided)
