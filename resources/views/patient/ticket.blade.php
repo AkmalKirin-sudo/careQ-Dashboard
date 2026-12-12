@@ -3,7 +3,7 @@
 @section('title', $ticket->ticket_number.' — CareQ')
 
 @section('content')
-    <div data-patient-page
+    <div data-ticket-page
          data-uuid="{{ $ticket->uuid }}"
          data-clinic-lat="{{ $clinic->latitude }}"
          data-clinic-lon="{{ $clinic->longitude }}"
