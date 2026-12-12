@@ -1,0 +1,554 @@
+/*
+ * CareQ Patient PWA (Phase 2)
+ *
+ * - Session restore via session_token (localStorage)
+ * - Geolocation capture with viva demo GPS presets (?demo=1)
+ * - Echo subscriptions to clinic.{id}.queue and ticket.{uuid}
+ * - Room-call alert: vibration + chime + speech + system notification
+ * - 5-second polling fallback when WebSockets are unavailable
+ * - Service worker registration (offline shell)
+ */
+
+const METERS_PER_DEGREE_LATITUDE = 111320;
+
+const STATE_META = {
+    scheduled: { label: 'Scheduled (Off-Site Waiting)', dot: 'bg-blue-400' },
+    waiting: { label: 'On-Site Ready', dot: 'bg-amber-400' },
+    engaged: { label: 'Engaged', dot: 'bg-violet-400' },
+    completed: { label: 'Completed', dot: 'bg-emerald-400' },
+    missed: { label: 'Missed', dot: 'bg-rose-400' },
+};
+
+let wsConnected = false;
+
+/* ---------------- GPS source (real device or viva presets) --------- */
+
+window.__careqGpsSource = window.__careqGpsSource ?? 'real';
+
+const coordinatesFromOffset = (clinicLat, clinicLon, meters) => ({
+    latitude: Number((clinicLat + meters / METERS_PER_DEGREE_LATITUDE).toFixed(7)),
+    longitude: clinicLon,
+});
+
+/**
+ * Resolves the patient's current coordinates: either the real device
+ * GPS (W3C Geolocation API) or a viva-demo preset. The chosen source
+ * only populates the (lat, lon) sent to the backend — the server-side
+ * Haversine verification always runs for real.
+ */
+const getPatientCoordinates = () => new Promise((resolve, reject) => {
+    const source = window.__careqGpsSource;
+
+    if (source !== 'real') {
+        const clinicLat = Number(document.querySelector('[data-clinic-lat]')?.dataset.clinicLat ?? 0);
+        const clinicLon = Number(document.querySelector('[data-clinic-lon]')?.dataset.clinicLon ?? 0);
+
+        resolve(coordinatesFromOffset(clinicLat, clinicLon, Number(source)));
+
+        return;
+    }
+
+    if (!navigator.geolocation) {
+        reject(new Error('Geolocation is not supported by this browser.'));
+
+        return;
+    }
+
+    navigator.geolocation.getCurrentPosition(
+        (position) => resolve({
+            latitude: Number(position.coords.latitude.toFixed(7)),
+            longitude: Number(position.coords.longitude.toFixed(7)),
+        }),
+        (error) => {
+            const messages = {
+                1: 'Location permission was denied. Please enable it in your browser settings, or use the viva demo GPS toggle.',
+                2: 'Location unavailable. Please make sure GPS is turned on and try again near a window or outdoors.',
+                3: 'GPS signal timed out. Please try again — it may take a moment outdoors.',
+            };
+
+            reject(new Error(messages[error.code] ?? 'Could not acquire your location.'));
+        },
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 },
+    );
+});
+
+const formatDistance = (meters) => (meters >= 1000
+    ? `${(meters / 1000).toFixed(1)} km`
+    : `${Math.round(meters)} m`);
+
+function toast(message, kind = 'info') {
+    const container = document.getElementById('careq-toast');
+    const element = document.createElement('div');
+
+    element.className = `rounded-xl px-4 py-3 text-sm font-medium text-white shadow-lg ${
+        kind === 'error' ? 'bg-rose-600' : 'bg-careq-900'
+    }`;
+    element.textContent = message;
+    container?.appendChild(element);
+
+    setTimeout(() => element.remove(), 4500);
+}
+
+/* ------------------------------------------------------------------ */
+/* Draw page (step 1): GPS verify + ticket draw                        */
+/* ------------------------------------------------------------------ */
+
+const drawPage = document.getElementById('draw-form');
+
+// Extended Alpine component: overrides the base patientDraw() declared
+// in the page's inline script (must be defined before Alpine starts).
+window.patientDraw = (isDemo) => ({
+    gpsSource: window.__careqGpsSource ?? 'real',
+    ticketDrawn: false,
+    form: {
+        clinic_id: document.getElementById('clinic_id')?.value ?? '',
+        full_name: localStorage.getItem('careq_patient_name') ?? '',
+        phone_number: localStorage.getItem('careq_patient_phone') ?? '',
+    },
+
+    setGpsSource(source) {
+        this.gpsSource = source;
+        window.__careqGpsSource = source;
+    },
+
+    showGpsStatus() {
+        document.getElementById('gps-status')?.classList.remove('hidden');
+    },
+
+    hideGpsStatus() {
+        document.getElementById('gps-status')?.classList.add('hidden');
+    },
+
+    showError(message) {
+        const box = document.getElementById('error-box');
+        box?.classList.remove('hidden');
+        if (box) {
+            box.textContent = message;
+        }
+    },
+
+    hideError() {
+        document.getElementById('error-box')?.classList.add('hidden');
+    },
+
+    async requestCoordinates() {
+        if (isDemo && this.gpsSource !== 'real') {
+            const clinicLat = Number(document.querySelector('[data-clinic-lat]')?.dataset.clinicLat ?? 0);
+            const clinicLon = Number(document.querySelector('[data-clinic-lon]')?.dataset.clinicLon ?? 0);
+
+            return coordinatesFromOffset(clinicLat, clinicLon, Number(this.gpsSource));
+        }
+
+        if (!navigator.geolocation) {
+            throw new Error('Geolocation is not supported by this browser.');
+        }
+
+        this.showGpsStatus();
+
+        return new Promise((resolve, reject) => {
+            navigator.geolocation.getCurrentPosition(
+                (position) => {
+                    this.hideGpsStatus();
+                    resolve({
+                        latitude: Number(position.coords.latitude.toFixed(7)),
+                        longitude: Number(position.coords.longitude.toFixed(7)),
+                    });
+                },
+                (error) => {
+                    this.hideGpsStatus();
+
+                    const messages = {
+                        1: 'Location permission was denied. Please enable it in your browser settings to verify you are within the clinic perimeter.',
+                        2: 'Location unavailable. Please make sure GPS is turned on and try again near a window or outdoors.',
+                        3: 'GPS signal timed out. Please try again — it may take a moment outdoors.',
+                    };
+
+                    reject(new Error(messages[error.code] ?? 'Could not acquire your location.'));
+                },
+                { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 },
+            );
+        });
+    },
+
+    async submitDraw() {
+        this.hideError();
+
+        const button = document.getElementById('draw-button');
+        const originalHTML = button.innerHTML;
+        button.disabled = true;
+        button.innerHTML = 'Working…';
+
+        try {
+            const coordinates = await this.requestCoordinates();
+
+            const response = await fetch('/api/pwa/tickets/draw', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Accept: 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                },
+                body: JSON.stringify({
+                    clinic_id: this.form.clinic_id,
+                    full_name: this.form.full_name.trim(),
+                    phone_number: this.form.phone_number.trim() || null,
+                    latitude: coordinates.latitude,
+                    longitude: coordinates.longitude,
+                    session_token: localStorage.getItem('careq_session_token'),
+                }),
+            });
+
+            const payload = await response.json();
+
+            if (!response.ok) {
+                this.showError(payload.message ?? `Request failed (${response.status})`);
+
+                return;
+            }
+
+            // Persist the session: closing/refreshing the browser
+            // restores this ticket automatically.
+            localStorage.setItem('careq_session_token', payload.session_token);
+            localStorage.setItem('careq_ticket_uuid', payload.ticket.uuid);
+            localStorage.setItem('careq_patient_name', this.form.full_name.trim());
+
+            window.location.href = `/queue/ticket/${payload.ticket.uuid}`;
+        } catch (error) {
+            this.showError(error.message ?? 'Something went wrong. Please try again.');
+        } finally {
+            button.disabled = false;
+            button.innerHTML = originalHTML;
+        }
+    },
+});
+
+/* ------------------------------------------------------------------ */
+/* Live ticket card (step 2-5)                                         */
+/* ------------------------------------------------------------------ */
+
+const ticketPage = document.querySelector('[data-ticket-page]');
+
+if (ticketPage) {
+    const uuid = ticketPage.dataset.uuid;
+    const mohTarget = null;
+
+    let wsConnected = false;
+
+    const badge = document.getElementById('state-badge');
+    const dot = document.getElementById('state-dot');
+    const metrics = {
+        ahead: document.getElementById('waiting-ahead'),
+        engaged: document.getElementById('engaged-count'),
+        total: document.getElementById('waiting-total'),
+    };
+
+    const renderState = (state) => {
+        const meta = STATE_META[state];
+
+        if (meta && badge) {
+            badge.textContent = meta.label;
+        }
+
+        if (meta && dot) {
+            dot.className = `h-2.5 w-2.5 rounded-full ${meta.dot}`;
+        }
+
+        const toggle = (id, visible) => document.getElementById(id)?.classList.toggle('hidden', !visible);
+
+        toggle('checkin-section', state === 'scheduled');
+        toggle('your-turn-overlay', state === 'engaged');
+        toggle('completed-card', state === 'completed');
+        toggle('missed-card', state === 'missed');
+    };
+
+    const renderGeofence = (flags) => {
+        const outer = document.getElementById('chip-outer');
+        const inner = document.getElementById('chip-inner');
+
+        if (outer) {
+            outer.className = `rounded-xl px-3 py-3 text-center text-xs font-semibold ${
+                flags.outer ? 'bg-careq-100 text-careq-900' : 'bg-rose-50 text-rose-400'
+            }`;
+            outer.textContent = flags.outer ? '5 km Remote Zone ✓' : '5 km Remote Zone — Out of range';
+        }
+
+        if (inner) {
+            inner.className = `rounded-xl px-3 py-3 text-center text-xs font-semibold ${
+                flags.inner ? 'bg-careq-100 text-careq-900' : 'bg-amber-50 text-amber-600'
+            }`;
+            inner.textContent = flags.inner ? '100 m Check-In ✓ Verified' : '100 m Check-In — Pending';
+        }
+    };
+
+    const renderMetrics = (data) => {
+        if (metrics.ahead) {
+            metrics.ahead.textContent = data.metrics.waiting_ahead;
+        }
+
+        if (metrics.engaged) {
+            metrics.engaged.textContent = data.metrics.engaged;
+        }
+
+        if (metrics.total) {
+            metrics.total.textContent = data.metrics.waiting_total;
+        }
+    };
+
+    const applyStatus = (data) => {
+        renderState(data.state);
+        renderGeofence({
+            outer: data.outer_geofence_verified,
+            inner: data.inner_geofence_verified,
+        });
+        renderMetrics(data);
+        touchLastUpdated();
+    };
+
+    const loadStatus = async () => {
+        try {
+            const response = await fetch(`/api/pwa/tickets/${uuid}`, {
+                headers: { Accept: 'application/json' },
+            });
+
+            if (response.status === 404) {
+                window.location.href = '/queue';
+
+                return;
+            }
+
+            const data = await response.json();
+
+            applyStatus(data);
+            subscribeClinic(data.clinic_id);
+        } catch (error) {
+            // Silent: the next poll retries.
+        }
+    };
+
+    /* ---------------- step 3: physical check-in --------------------- */
+
+    const checkInButton = document.getElementById('checkin-button');
+
+    if (checkInButton) {
+        checkInButton.addEventListener('click', async () => {
+            const originalHTML = checkInButton.innerHTML;
+            checkInButton.disabled = true;
+            checkInButton.innerHTML = 'Verifying your location…';
+
+            try {
+                const coordinates = await getPatientCoordinates();
+
+                const response = await fetch(`/api/pwa/tickets/${uuid}/check-in`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        Accept: 'application/json',
+                        'X-Session-Token': localStorage.getItem('careq_session_token') ?? '',
+                    },
+                    body: JSON.stringify({
+                        session_token: localStorage.getItem('careq_session_token') ?? '',
+                        latitude: coordinates.latitude,
+                        longitude: coordinates.longitude,
+                    }),
+                });
+
+                const payload = await response.json();
+
+                if (!response.ok) {
+                    const statusEl = document.getElementById('checkin-status');
+
+                    if (statusEl) {
+                        statusEl.className = 'rounded-xl bg-rose-50 ring-1 ring-rose-200 px-4 py-3 text-sm font-medium text-rose-700';
+                        statusEl.textContent = payload.message ?? 'Check-in failed.';
+                    }
+
+                    return;
+                }
+
+                toast(payload.message ?? 'Checked in!');
+                await loadStatus();
+            } catch (error) {
+                // Geolocation errors surface via the same path.
+            } finally {
+                checkInButton.disabled = false;
+                checkInButton.innerHTML = originalHTML;
+            }
+        });
+    }
+
+    /* ---------------- step 4: room-call multi-sensory alert --------- */
+
+    const roomCallAlert = (roomNumber) => {
+        const overlay = document.getElementById('your-turn-overlay');
+
+        overlay?.classList.remove('hidden');
+        overlay?.scrollIntoView({ behavior: 'smooth' });
+
+        navigator.vibrate?.([300, 150, 300, 150, 400]);
+
+        try {
+            const audio = new (window.AudioContext ?? window.webkitAudioContext)();
+            const playTone = (frequency, start, duration) => {
+                const oscillator = audio.createOscillator();
+                const gain = audio.createGain();
+
+                oscillator.frequency.value = frequency;
+                oscillator.type = 'sine';
+                gain.gain.setValueAtTime(0.001, audio.currentTime + start);
+                gain.gain.exponentialRampToValueAtTime(0.4, audio.currentTime + start + 0.03);
+                gain.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + start + duration);
+
+                oscillator.connect(gain);
+                gain.connect(audio.destination);
+                oscillator.start(audio.currentTime + start);
+                oscillator.stop(audio.currentTime + start + duration);
+            };
+
+            playTone(880, 0, 0.35);
+            playTone(1100, 0.45, 0.5);
+        } catch (error) {
+            // Audio is a bonus — never block the alert.
+        }
+
+        if ('speechSynthesis' in window) {
+            const utterance = new SpeechSynthesisUtterance(
+                `Ticket ${document.getElementById('ticket-number')?.textContent ?? ''}, please proceed to ${roomNumber ?? 'your room'}.`,
+            );
+
+            utterance.rate = 0.95;
+            speechSynthesis.speak(utterance);
+        }
+
+        if ('Notification' in window && Notification.permission === 'granted') {
+            new Notification("CareQ — It's your turn!", {
+                body: `Proceed to ${roomNumber ?? 'your consultation room'} now.`,
+                icon: '/icons/careq-icon.svg',
+            });
+        }
+    };
+
+    const notifyButton = document.getElementById('notify-button');
+
+    if (notifyButton) {
+        notifyButton.addEventListener('click', async () => {
+            if (!('Notification' in window)) {
+                return;
+            }
+
+            await Notification.requestPermission();
+            notifyButton.remove();
+        });
+    }
+
+    /* ---------------- Echo subscriptions + polling ------------------ */
+
+    let clinicSubscribed = false;
+
+    const subscribeClinic = (clinicId) => {
+        if (clinicSubscribed || !window.Echo || !clinicId) {
+            return;
+        }
+
+        clinicSubscribed = true;
+
+        window.Echo.channel(`clinic.${clinicId}.queue`)
+            .listen('.QueueStateUpdated', () => {
+                setWsStatus(true);
+                loadStatus();
+            })
+            .listen('.PatientGeofenceChecked', (event) => {
+                setWsStatus(true);
+                toast(
+                    `${event.ticket_number}: ${formatDistance(event.distance_m)} away`
+                    + `${event.inner_geofence_verified ? ' — 100 m ✓' : (event.outer_geofence_verified ? ' — 5 km ✓' : ' — outside geofence')}`,
+                );
+                loadStatus();
+            });
+    };
+
+    if (window.Echo && uuid) {
+        window.Echo.channel(`ticket.${uuid}`)
+            .listen('.QueueStateUpdated', (event) => {
+                setWsStatus(true);
+
+                if (event.ticket?.uuid === uuid) {
+                    renderState(event.ticket.state);
+                }
+
+                if (event.new_state === 'engaged') {
+                    roomCallAlert(event.room_number);
+                }
+
+                loadStatus();
+            });
+
+        window.Echo.connector.pusher.connection.bind('connected', () => setWsStatus(true));
+        window.Echo.connector.pusher.connection.bind('disconnected', () => setWsStatus(false));
+    }
+
+    const setWsStatus = (connected) => {
+        wsConnected = connected;
+
+        const statusDot = document.getElementById('ws-status');
+        const statusText = document.getElementById('ws-status-text');
+
+        statusDot?.classList.toggle('bg-emerald-500', connected);
+        statusDot?.classList.toggle('bg-amber-500', !connected);
+        statusText.textContent = connected ? 'Live' : 'Auto-refresh (5 s)';
+    };
+
+    // Viva demo GPS source toggle.
+    const gpsButtons = document.querySelectorAll('#demo-gps-toggle [data-gps]');
+
+    gpsButtons.forEach((button) => {
+        button.addEventListener('click', () => {
+            window.__careqGpsSource = button.dataset.gps;
+
+            gpsButtons.forEach((b) => {
+                const active = b === button;
+                b.className = `rounded-full px-3 py-2 text-xs font-semibold transition ${
+                    active ? 'bg-careq-900 text-white' : 'bg-careq-100 text-careq-900'
+                }`;
+            });
+        });
+    });
+
+    // Graceful degradation: poll when WebSockets are unavailable.
+    setInterval(() => {
+        if (!wsConnected && uuid) {
+            loadStatus();
+        }
+    }, 5000);
+
+    loadStatus();
+}
+
+const touchLastUpdated = () => {
+    const el = document.getElementById('last-updated');
+
+    if (el) {
+        el.textContent = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    }
+};
+
+/* ------------------------------------------------------------------ */
+/* Service worker + install banner (PWA shell)                         */
+/* ------------------------------------------------------------------ */
+
+if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('/sw.js').catch(() => {});
+}
+
+window.addEventListener('beforeinstallprompt', (event) => {
+    event.preventDefault();
+    window.__installEvent = event;
+
+    document.getElementById('install-banner')?.classList.remove('hidden');
+});
+
+document.getElementById('install-button')?.addEventListener('click', async () => {
+    window.__installEvent?.prompt();
+
+    await window.__installEvent.userChoice;
+    document.getElementById('install-banner')?.classList.add('hidden');
+});

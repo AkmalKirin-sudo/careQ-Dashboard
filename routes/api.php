@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\PatientLocationController;
+use App\Http\Controllers\Api\PatientPwaController as PatientPwaApiController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -18,3 +19,25 @@ use Illuminate\Support\Facades\Route;
 Route::post('/tickets/{uuid}/location', PatientLocationController::class)
     ->middleware('throttle:30,1')
     ->name('api.tickets.location');
+
+/*
+|--------------------------------------------------------------------------
+| Patient PWA endpoints (Phase 2)
+|--------------------------------------------------------------------------
+|
+| Authenticated by session_token (the patient's device credential),
+| not by accounts. Raw GPS coordinates are verified and discarded.
+|
+*/
+
+Route::post('/pwa/tickets/draw', [PatientPwaApiController::class, 'draw'])
+    ->middleware('throttle:20,1')
+    ->name('api.pwa.tickets.draw');
+
+Route::get('/pwa/tickets/{uuid}', [PatientPwaApiController::class, 'status'])
+    ->middleware('throttle:60,1')
+    ->name('api.pwa.tickets.status');
+
+Route::post('/pwa/tickets/{uuid}/check-in', [PatientPwaApiController::class, 'checkIn'])
+    ->middleware('throttle:30,1')
+    ->name('api.pwa.tickets.check-in');

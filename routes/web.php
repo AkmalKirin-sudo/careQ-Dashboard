@@ -4,6 +4,8 @@ use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\StaffDashboardController;
 use Illuminate\Support\Facades\Route;
 
+require __DIR__.'/patient.php';
+
 Route::get('/', function () {
     return view('welcome');
 });
