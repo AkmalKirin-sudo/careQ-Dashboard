@@ -132,11 +132,14 @@ window.patientDraw = (isDemo) => ({
     },
 
     async requestCoordinates() {
-        if (isDemo && this.gpsSource !== 'real') {
-            const clinicLat = Number(document.querySelector('[data-clinic-lat]')?.dataset.clinicLat ?? 0);
-            const clinicLon = Number(document.querySelector('[data-clinic-lon]')?.dataset.clinicLon ?? 0);
+        // Resolve the coordinates of the SELECTED clinic from the
+        // clinics JSON exposed on the form (with lat/lon).
+        const clinics = JSON.parse(document.getElementById('draw-form')?.dataset.clinics ?? '[]');
+        const clinic = clinics.find((c) => c.id == this.form.clinic_id)
+            ?? { lat: 0, lon: 0 };
 
-            return coordinatesFromOffset(clinicLat, clinicLon, Number(this.gpsSource));
+        if (isDemo && this.gpsSource !== 'real') {
+            return coordinatesFromOffset(clinic.lat, clinic.lon, Number(this.gpsSource));
         }
 
         if (!navigator.geolocation) {

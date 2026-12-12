@@ -2,7 +2,7 @@
     "name": "CareQ - Clinic Queue",
     "short_name": "CareQ",
     "description": "Geofenced virtual queue for Malaysian public clinics. Draw a ticket, track your turn live, and get called to your consultation room.",
-    "start_url": "/queue",
+    "start_url": "/",
     "display": "standalone",
     "orientation": "portrait",
     "background_color": "#F6F6F6",

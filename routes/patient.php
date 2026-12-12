@@ -16,7 +16,8 @@ use Illuminate\Support\Facades\Route;
 */
 
 Route::prefix('queue')->group(function () {
-    Route::get('/', [PatientPwaController::class, 'drawForm'])->name('patient.queue');
+    // Alias of the root draw page (the root is the canonical URL).
+    Route::get('/', [PatientPwaController::class, 'drawForm']);
     Route::get('/ticket/{uuid}', [PatientPwaController::class, 'ticketPage'])->name('patient.ticket');
 });
 

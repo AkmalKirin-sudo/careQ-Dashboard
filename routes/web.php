@@ -1,14 +1,19 @@
 <?php
 
+use App\Http\Controllers\PatientPwaController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\StaffDashboardController;
 use Illuminate\Support\Facades\Route;
 
 require __DIR__.'/patient.php';
 
-Route::get('/', function () {
+// The patient PWA is the front door: patients simply open the domain.
+Route::get('/', [PatientPwaController::class, 'drawForm'])->name('patient.queue');
+
+// Marketing/about page for the staff-side story.
+Route::get('/about', function () {
     return view('welcome');
-});
+})->name('about');
 
 Route::get('/dashboard', [StaffDashboardController::class, 'index'])
     ->middleware(['auth', 'verified'])

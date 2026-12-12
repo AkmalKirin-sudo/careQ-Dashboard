@@ -24,7 +24,7 @@
         </section>
 
         {{-- Draw form --}}
-        <form id="draw-form" x-show="!ticketDrawn" @submit.prevent="submitDraw"
+        <form id="draw-form" x-show="!ticketDrawn" @submit.prevent="submitDraw" data-clinics='{{ json_encode($clinics->map(fn ($c) => ['id' => $c->id, 'lat' => (float) $c->latitude, 'lon' => (float) $c->longitude])) }}'
               class="rounded-2xl bg-white shadow-sm ring-1 ring-gray-100 p-6 space-y-5">
 
             <div>
