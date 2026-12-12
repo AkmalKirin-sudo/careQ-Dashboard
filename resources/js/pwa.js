@@ -602,6 +602,31 @@ if (ticketPage) {
 
         navigator.vibrate?.([300, 150, 300, 150, 400]);
 
+        playChime();
+
+        if ('speechSynthesis' in window) {
+            const utterance = new SpeechSynthesisUtterance(
+                `Ticket ${document.getElementById('ticket-number')?.textContent ?? ''}, please proceed to ${roomNumber ?? 'your room'}.`,
+            );
+
+            utterance.rate = 0.95;
+            speechSynthesis.speak(utterance);
+        }
+
+        if ('Notification' in window && Notification.permission === 'granted') {
+            new Notification("CareQ — It's your turn!", {
+                body: `Proceed to ${roomNumber ?? 'your consultation room'} now.`,
+                icon: '/icons/careq-icon.svg',
+            });
+        }
+    };
+
+    /**
+     * Two-tone chime via the Web Audio API. Must be called from a user
+     * gesture at least once (mobile autoplay policies); the Enable
+     * Alerts button doubles as that gesture by playing a preview.
+     */
+    const playChime = () => {
         try {
             const audio = new (window.AudioContext ?? window.webkitAudioContext)();
             const playTone = (frequency, start, duration) => {
@@ -625,22 +650,6 @@ if (ticketPage) {
         } catch (error) {
             // Audio is a bonus — never block the alert.
         }
-
-        if ('speechSynthesis' in window) {
-            const utterance = new SpeechSynthesisUtterance(
-                `Ticket ${document.getElementById('ticket-number')?.textContent ?? ''}, please proceed to ${roomNumber ?? 'your room'}.`,
-            );
-
-            utterance.rate = 0.95;
-            speechSynthesis.speak(utterance);
-        }
-
-        if ('Notification' in window && Notification.permission === 'granted') {
-            new Notification("CareQ — It's your turn!", {
-                body: `Proceed to ${roomNumber ?? 'your consultation room'} now.`,
-                icon: '/icons/careq-icon.svg',
-            });
-        }
     };
 
     const notifyButton = document.getElementById('notify-button');
@@ -648,11 +657,27 @@ if (ticketPage) {
     if (notifyButton) {
         notifyButton.addEventListener('click', async () => {
             if (!('Notification' in window)) {
+                // In-app browsers (webviews) often lack the API — the
+                // in-page chime, vibration and voice still work.
+                toast('Notifications are not supported here — but the chime, vibration and voice alert will still play on this page.');
+                playChime();
+                notifyButton.remove();
+
                 return;
             }
 
-            await Notification.requestPermission();
-            notifyButton.remove();
+            const permission = await Notification.requestPermission();
+
+            if (permission === 'granted') {
+                toast('Alerts enabled — hear the preview!');
+                playChime();
+                notifyButton.remove();
+            } else {
+                // Blocked (now or previously): keep the button so the
+                // user can retry after unblocking in browser settings.
+                toast('Notifications are blocked in your browser settings. The in-page chime will still play.');
+                playChime();
+            }
         });
     }
 
