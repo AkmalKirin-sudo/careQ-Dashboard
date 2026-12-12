@@ -239,6 +239,58 @@ class PatientPwaController extends Controller
     }
 
     /**
+     * Viva demo check-in: transitions scheduled -> waiting WITHOUT
+     * requesting GPS. The server simulates the patient standing 40 m
+     * inside the inner perimeter, so the real GeofenceService and FSM
+     * guards still execute — useful for indoor demos.
+     */
+    public function demoCheckIn(Request $request, string $uuid): JsonResponse
+    {
+        $validated = $request->validate([
+            'session_token' => ['nullable', 'string'],
+        ]);
+
+        $ticket = QueueTicket::query()
+            ->where('uuid', $uuid)
+            ->firstOrFail();
+
+        $patient = filled($validated['session_token'])
+            ? Patient::query()->where('session_token', $validated['session_token'])->first()
+            : null;
+
+        // A provided token that is unknown or belongs to a DIFFERENT
+        // patient is rejected (queue-jumping guard).
+        if (filled($validated['session_token']) && (! $patient || $patient->id !== $ticket->patient_id)) {
+            return response()->json(['message' => 'This ticket does not belong to your session.'], 403);
+        }
+
+        if ($ticket->state !== TicketState::Scheduled) {
+            return response()->json([
+                'message' => 'This ticket has already been checked in.',
+                'state' => $ticket->state->value,
+            ], 409);
+        }
+
+        // The server simulates the patient 40 m north of the clinic —
+        // inside the 100 m inner perimeter. Real GeofenceService math,
+        // no client GPS needed.
+        $coordinates = GeofenceService::coordinatesOffsetFrom($ticket->clinic, 40);
+        $result = $this->geofence->markVerified($ticket, $coordinates['latitude'], $coordinates['longitude']);
+
+        PatientGeofenceChecked::dispatch($ticket->ticket_number, $ticket->clinic_id, $result);
+
+        $ticket = $this->stateMachine->transition($ticket, TicketEvent::CheckIn, 'patient');
+
+        // Let anonymous (QR-shared) devices adopt the patient's session
+        // so they can continue tracking and manage the ticket later.
+        return response()->json([
+            'message' => 'Checked in (demo mode — GPS skipped). You are now in the On-Site Ready queue.',
+            'state' => $ticket->state->value,
+            'session_token' => $ticket->patient->session_token,
+        ]);
+    }
+
+    /**
      * Queue progress metrics for the patient's digital card.
      *
      * @return array{waiting_ahead: int, waiting_total: int, engaged: int}

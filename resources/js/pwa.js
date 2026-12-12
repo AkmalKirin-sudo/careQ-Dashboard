@@ -533,6 +533,65 @@ if (ticketPage) {
         });
     }
 
+    /* ---------------- viva demo: check-in without GPS --------------- */
+
+    const demoCheckInButton = document.getElementById('demo-checkin-button');
+
+    if (demoCheckInButton) {
+        demoCheckInButton.addEventListener('click', async () => {
+            const originalHTML = demoCheckInButton.innerHTML;
+            demoCheckInButton.disabled = true;
+            demoCheckInButton.innerHTML = 'Checking in (demo)…';
+
+            try {
+                const response = await fetch(`/api/pwa/tickets/${uuid}/demo-check-in`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        Accept: 'application/json',
+                        'X-Session-Token': localStorage.getItem('careq_session_token') ?? '',
+                    },
+                    body: JSON.stringify({
+                        session_token: localStorage.getItem('careq_session_token') ?? '',
+                    }),
+                });
+
+                const payload = await response.json();
+
+                if (!response.ok) {
+                    const statusEl = document.getElementById('checkin-status');
+
+                    if (statusEl) {
+                        statusEl.className = 'rounded-xl bg-rose-50 ring-1 ring-rose-200 px-4 py-3 text-sm font-medium text-rose-700';
+                        statusEl.textContent = payload.message ?? 'Demo check-in failed.';
+                    }
+
+                    return;
+                }
+
+                // Anonymous (QR-shared) devices adopt the patient's
+                // session so they can manage the ticket from now on.
+                if (payload.session_token) {
+                    localStorage.setItem('careq_session_token', payload.session_token);
+                    localStorage.setItem('careq_ticket_uuid', uuid);
+                }
+
+                toast(payload.message ?? 'Checked in!');
+                await loadStatus();
+            } catch (error) {
+                const statusEl = document.getElementById('checkin-status');
+
+                if (statusEl) {
+                    statusEl.className = 'rounded-xl bg-rose-50 ring-1 ring-rose-200 px-4 py-3 text-sm font-medium text-rose-700';
+                    statusEl.textContent = 'Demo check-in failed.';
+                }
+            } finally {
+                demoCheckInButton.disabled = false;
+                demoCheckInButton.innerHTML = originalHTML;
+            }
+        });
+    }
+
     /* ---------------- step 4: room-call multi-sensory alert --------- */
 
     const roomCallAlert = (roomNumber) => {

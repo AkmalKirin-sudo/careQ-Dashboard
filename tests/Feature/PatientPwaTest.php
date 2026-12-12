@@ -177,6 +177,60 @@ class PatientPwaTest extends TestCase
         ]);
     }
 
+    public function test_demo_check_in_skips_gps_and_transitions_to_waiting(): void
+    {
+        $drawResponse = $this->draw(name: 'Demo Patient');
+        $sessionToken = $drawResponse->json('session_token');
+        $uuid = $drawResponse->json('ticket.uuid');
+
+        $response = $this->postJson("/api/pwa/tickets/{$uuid}/demo-check-in", [
+            'session_token' => $sessionToken,
+        ]);
+
+        $response->assertOk();
+        $response->assertJsonPath('state', 'waiting');
+
+        $this->assertDatabaseHas('queue_tickets', [
+            'uuid' => $uuid,
+            'state' => 'waiting',
+            'inner_geofence_verified' => true,
+            'outer_geofence_verified' => true,
+        ]);
+    }
+
+    public function test_demo_check_in_rejects_a_foreign_session_token(): void
+    {
+        $drawResponse = $this->draw(name: 'Legit Demo Patient');
+        $uuid = $drawResponse->json('ticket.uuid');
+
+        $response = $this->postJson("/api/pwa/tickets/{$uuid}/demo-check-in", [
+            'session_token' => (string) Str::uuid(),
+        ]);
+
+        $response->assertForbidden();
+
+        $this->assertDatabaseHas('queue_tickets', [
+            'uuid' => $uuid,
+            'state' => 'scheduled',
+        ]);
+    }
+
+    public function test_demo_check_in_is_rejected_when_already_checked_in(): void
+    {
+        $drawResponse = $this->draw(name: 'Double Demo Patient');
+        $uuid = $drawResponse->json('ticket.uuid');
+
+        $this->postJson("/api/pwa/tickets/{$uuid}/demo-check-in", [
+            'session_token' => $drawResponse->json('session_token'),
+        ])->assertOk();
+
+        $response = $this->postJson("/api/pwa/tickets/{$uuid}/demo-check-in", [
+            'session_token' => $drawResponse->json('session_token'),
+        ]);
+
+        $response->assertStatus(409);
+    }
+
     public function test_status_endpoint_returns_ticket_and_metrics(): void
     {
         $drawResponse = $this->draw(name: 'Status Patient');

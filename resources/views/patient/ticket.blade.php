@@ -98,6 +98,10 @@
                     {{ __("I Have Arrived — Check In (Within 100m)") }}
                 </button>
                 <p id="checkin-status" class="hidden rounded-xl px-4 py-3 text-sm"></p>
+                <button type="button" id="demo-checkin-button"
+                        class="w-full inline-flex items-center justify-center gap-2 rounded-full bg-careq-100 px-6 py-3 text-sm font-bold text-careq-900 ring-1 ring-careq-200 hover:bg-careq-200 transition">
+                    {{ __('Demo Check-In (Skip GPS)') }}
+                </button>
             </section>
 
             {{-- Terminal: completed --}}
