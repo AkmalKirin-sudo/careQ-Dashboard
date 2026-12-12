@@ -5,27 +5,31 @@ namespace Database\Seeders;
 use App\Enums\TicketEvent;
 use App\Enums\UserRole;
 use App\Models\Clinic;
+use App\Models\ConsultationRoom;
+use App\Models\Patient;
 use App\Models\User;
 use App\Services\GeofenceService;
 use App\Services\QueueStateMachineService;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Str;
 
 class ClinicDemoSeeder extends Seeder
 {
-    public function __construct(private GeofenceService $geofence) {}
+    public function __construct(
+        private GeofenceService $geofence,
+        private QueueStateMachineService $stateMachine,
+    ) {}
 
     /**
-     * Seeds one Malaysian public clinic, a default staff account, and 15
-     * realistic tickets spread across all 5 FSM states with morning
-     * timestamps (8:00 AM - 11:00 AM) so the dashboard and Chart.js
-     * analytics render immediately.
+     * Seeds one Malaysian public clinic with its consultation rooms, a
+     * default staff account, and 15 realistic tickets spread across all
+     * 5 FSM states with morning timestamps (8:00 AM - 11:00 AM) so the
+     * dashboard and Chart.js analytics render immediately.
      */
     public function run(): void
     {
         // Avoid WebSocket delivery failures while seeding.
         config(['broadcasting.default' => 'log']);
-
-        $stateMachine = app(QueueStateMachineService::class);
 
         $clinic = Clinic::query()->updateOrCreate(
             ['code' => 'KKJ'],
@@ -59,6 +63,13 @@ class ClinicDemoSeeder extends Seeder
                 'password' => 'password',
                 'email_verified_at' => now(),
             ],
+        );
+
+        $rooms = collect(range(1, 4))->map(
+            fn (int $number) => ConsultationRoom::query()->firstOrCreate(
+                ['clinic_id' => $clinic->id, 'room_number' => "Room {$number}"],
+                ['status' => 'available'],
+            ),
         );
 
         // Reseeding must not duplicate demo tickets: force delete so
@@ -99,17 +110,21 @@ class ClinicDemoSeeder extends Seeder
         foreach ($plan as $entry) {
             $scheduledAt = $base->copy()->addMinutes($entry['sched']);
 
-            $ticket = $stateMachine->issueTicket(
+            $patient = Patient::query()->create([
+                'full_name' => $entry['patient'],
+                'phone_number' => '01'.random_int(10000000, 99999999),
+                'session_token' => (string) Str::uuid(),
+            ]);
+
+            $ticket = $this->stateMachine->issueTicket(
                 clinic: $clinic,
-                patientName: $entry['patient'],
-                patientPhone: '01'.random_int(10000000, 99999999),
-                geofence: ['outer_geofence_verified' => true],
+                patient: $patient,
                 actorType: 'patient',
                 at: $scheduledAt,
             );
 
             if (isset($entry['timeout'])) {
-                $stateMachine->transition(
+                $this->stateMachine->transition(
                     ticket: $ticket,
                     event: TicketEvent::CheckInTimeout,
                     actorType: 'system',
@@ -129,7 +144,7 @@ class ClinicDemoSeeder extends Seeder
                 $coordinates = GeofenceService::coordinatesOffsetFrom($clinic, random_int(20, 90));
                 $this->geofence->markVerified($ticket, $coordinates['latitude'], $coordinates['longitude']);
 
-                $stateMachine->transition(
+                $this->stateMachine->transition(
                     ticket: $ticket,
                     event: TicketEvent::CheckIn,
                     actorType: 'patient',
@@ -137,7 +152,7 @@ class ClinicDemoSeeder extends Seeder
                 );
 
                 if (isset($entry['no_show'])) {
-                    $stateMachine->transition(
+                    $this->stateMachine->transition(
                         ticket: $ticket,
                         event: TicketEvent::NoShow,
                         actorType: 'staff',
@@ -149,24 +164,23 @@ class ClinicDemoSeeder extends Seeder
                 }
 
                 if (isset($entry['engaged']) || isset($entry['consult'])) {
-                    $roomNumber = 'Room '.random_int(1, 4);
+                    $room = $rooms->random();
                     $engagedAt = $checkedInAt->copy()->addMinutes($entry['wait']);
 
-                    $stateMachine->transition(
+                    $this->stateMachine->transition(
                         ticket: $ticket,
                         event: TicketEvent::CallToRoom,
                         actorType: 'staff',
-                        roomNumber: $roomNumber,
+                        room: $room,
                         at: $engagedAt,
                     );
 
                     if (isset($entry['consult'])) {
-                        $stateMachine->transition(
+                        $this->stateMachine->transition(
                             ticket: $ticket,
                             event: TicketEvent::FinishSession,
                             actorType: 'staff',
-                            roomNumber: $roomNumber,
-                            notes: 'Consultation completed',
+                            notes: "Consultation completed in {$room->room_number}",
                             at: $engagedAt->copy()->addMinutes($entry['consult']),
                         );
                     }
@@ -174,7 +188,7 @@ class ClinicDemoSeeder extends Seeder
             }
         }
 
-        $counts = $stateMachine->stateCounts($clinic->id);
+        $counts = $this->stateMachine->stateCounts($clinic->id);
         $total = array_sum($counts);
 
         $this->command?->info("Seeded {$total} demo tickets: ".collect($counts)

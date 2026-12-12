@@ -6,6 +6,8 @@ use App\Enums\TicketEvent;
 use App\Enums\TicketState;
 use App\Events\QueueTicketVoided;
 use App\Models\Clinic;
+use App\Models\ConsultationRoom;
+use App\Models\Patient;
 use App\Models\QueueTicket;
 use App\Models\TicketStateLog;
 use App\Services\QueueStateMachineService;
@@ -15,6 +17,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 class StaffDashboardController extends Controller
@@ -56,20 +59,20 @@ class StaffDashboardController extends Controller
                 'id' => $ticket->id,
                 'uuid' => $ticket->uuid,
                 'ticket_number' => $ticket->ticket_number,
-                'patient_name' => $ticket->patient_name,
+                'patient_name' => $ticket->patient?->full_name,
                 'state' => $ticket->state?->value,
-                'room_number' => $ticket->room_number,
+                'room_id' => $ticket->room_id,
+                'room_number' => $ticket->room?->room_number,
                 'checked_in_at' => $ticket->checked_in_at?->toIso8601String(),
             ]),
         ]);
     }
 
     /**
-     * Phase 1 simulator: draw a new ticket as a patient who has been
-     * verified inside the 5 km outer geofence. The geofence flags are
-     * NOT set here — the dashboard follows up by POSTing simulated
-     * coordinates to the /api/tickets/{uuid}/location endpoint, which
-     * runs the real verification logic.
+     * Phase 1 simulator: draw a new ticket for a patient. A patient
+     * record is created (or reused) for the entered name; the dashboard
+     * then posts simulated coordinates to the geofence API for real
+     * perimeter verification.
      */
     public function simulate(Request $request): JsonResponse
     {
@@ -78,16 +81,28 @@ class StaffDashboardController extends Controller
             'patient_phone' => ['nullable', 'string', 'max:20'],
         ]);
 
+        $patient = Patient::query()->firstOrCreate(
+            [
+                'full_name' => $validated['patient_name'] ?? fake()->name(),
+                'phone_number' => $validated['patient_phone'] ?? null,
+            ],
+            ['session_token' => (string) Str::uuid()],
+        );
+
         $ticket = $this->stateMachine->issueTicket(
             clinic: $this->currentClinic(),
-            patientName: $validated['patient_name'] ?? fake()->name(),
-            patientPhone: $validated['patient_phone'] ?? null,
+            patient: $patient,
             actor: Auth::user(),
             actorType: 'staff',
         );
 
         return response()->json([
-            'ticket' => $ticket->only(['ticket_number', 'patient_name', 'state', 'uuid']),
+            'ticket' => [
+                'ticket_number' => $ticket->ticket_number,
+                'patient_name' => $patient->full_name,
+                'state' => $ticket->state->value,
+                'uuid' => $ticket->uuid,
+            ],
         ], 201);
     }
 
@@ -108,12 +123,14 @@ class StaffDashboardController extends Controller
     public function callToRoom(Request $request, QueueTicket $ticket): JsonResponse
     {
         $validated = $request->validate([
-            'room_number' => ['required', 'string', 'max:20'],
+            'room_id' => ['required', 'integer', 'exists:consultation_rooms,id'],
         ]);
 
-        $this->apply($ticket, TicketEvent::CallToRoom, 'staff', "Called to {$validated['room_number']}", $validated['room_number']);
+        $room = ConsultationRoom::query()->findOrFail($validated['room_id']);
 
-        return response()->json(['message' => "Patient called to {$validated['room_number']}."]);
+        $this->apply($ticket, TicketEvent::CallToRoom, 'staff', "Called to {$room->room_number}", $room);
+
+        return response()->json(['message' => "Patient called to {$room->room_number}."]);
     }
 
     public function noShow(QueueTicket $ticket): JsonResponse
@@ -180,7 +197,9 @@ class StaffDashboardController extends Controller
             ->when($search !== '', function (Builder $query) use ($search) {
                 $query->whereHas('ticket', function (Builder $ticketQuery) use ($search) {
                     $ticketQuery->where('ticket_number', 'like', "%{$search}%")
-                        ->orWhere('patient_name', 'like', "%{$search}%");
+                        ->orWhereHas('patient', function (Builder $patientQuery) use ($search) {
+                            $patientQuery->where('full_name', 'like', "%{$search}%");
+                        });
                 });
             })
             ->orderByDesc('id')
@@ -195,14 +214,14 @@ class StaffDashboardController extends Controller
         ]);
     }
 
-    private function apply(QueueTicket $ticket, TicketEvent $event, string $actorType, string $notes, ?string $roomNumber = null): void
+    private function apply(QueueTicket $ticket, TicketEvent $event, string $actorType, string $notes, ?ConsultationRoom $room = null): void
     {
         $this->stateMachine->transition(
             ticket: $ticket,
             event: $event,
             actorType: $actorType,
             actor: Auth::user(),
-            roomNumber: $roomNumber,
+            room: $room,
             notes: $notes,
         );
     }

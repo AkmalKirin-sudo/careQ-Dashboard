@@ -63,7 +63,7 @@
                                     @if ($log->ticket?->trashed())
                                         <span class="ms-1 inline-flex items-center rounded-full bg-rose-50 px-2 py-0.5 text-[11px] font-semibold text-rose-600">voided</span>
                                     @endif
-                                    <div class="text-xs text-gray-500">{{ $log->ticket?->patient_name }}</div>
+                                    <div class="text-xs text-gray-500">{{ $log->ticket?->patient?->full_name }}</div>
                                 </td>
                                 <td class="py-3 px-4 whitespace-nowrap">
                                     @if ($log->from_state && $log->from_state->value !== $log->to_state->value)

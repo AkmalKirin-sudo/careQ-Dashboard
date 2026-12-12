@@ -38,6 +38,11 @@ class Clinic extends Model
         return $this->hasMany(User::class);
     }
 
+    public function rooms(): HasMany
+    {
+        return $this->hasMany(ConsultationRoom::class);
+    }
+
     public function tickets(): HasMany
     {
         return $this->hasMany(QueueTicket::class);

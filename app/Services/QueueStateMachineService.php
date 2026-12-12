@@ -7,6 +7,8 @@ use App\Enums\TicketState;
 use App\Events\QueueStateUpdated;
 use App\Exceptions\InvalidStateTransitionException;
 use App\Models\Clinic;
+use App\Models\ConsultationRoom;
+use App\Models\Patient;
 use App\Models\QueueTicket;
 use App\Models\TicketStateLog;
 use App\Models\User;
@@ -20,9 +22,9 @@ use Illuminate\Support\Str;
  *
  * Allowed transitions:
  *   null       -> scheduled  (e1 draw_ticket)
- *   scheduled  -> waiting    (e2 check_in)
+ *   scheduled  -> waiting    (e2 check_in, requires verified inner geofence)
  *   scheduled  -> missed     (e5 check_in_timeout)
- *   waiting    -> engaged    (e3 call_to_room, requires room_number)
+ *   waiting    -> engaged    (e3 call_to_room, requires consultation_room)
  *   waiting    -> missed     (e5 no_show)
  *   engaged    -> completed  (e4 finish_session)
  *
@@ -54,14 +56,13 @@ class QueueStateMachineService
      */
     public function issueTicket(
         Clinic $clinic,
-        string $patientName,
-        ?string $patientPhone = null,
+        Patient $patient,
         array $geofence = [],
         ?User $actor = null,
         string $actorType = 'patient',
         ?CarbonInterface $at = null,
     ): QueueTicket {
-        $ticket = DB::transaction(function () use ($clinic, $patientName, $patientPhone, $geofence, $actor, $actorType, $at): QueueTicket {
+        $ticket = DB::transaction(function () use ($clinic, $patient, $geofence, $actor, $actorType, $at): QueueTicket {
             $queueDate = ($at ?? now())->toDateString();
 
             // Include soft-deleted (voided) tickets so their sequence
@@ -80,11 +81,10 @@ class QueueStateMachineService
             $ticket = QueueTicket::query()->create([
                 'uuid' => Str::uuid()->toString(),
                 'clinic_id' => $clinic->id,
+                'patient_id' => $patient->id,
                 'queue_date' => $queueDate,
                 'sequence_number' => $sequenceNumber,
                 'ticket_number' => sprintf('A-%03d', $sequenceNumber),
-                'patient_name' => $patientName,
-                'patient_phone' => $patientPhone,
                 'state' => TicketState::Scheduled,
                 'outer_geofence_verified' => $geofence['outer_geofence_verified'] ?? false,
                 'inner_geofence_verified' => $geofence['inner_geofence_verified'] ?? false,
@@ -109,11 +109,11 @@ class QueueStateMachineService
         TicketEvent $event,
         string $actorType = 'staff',
         ?User $actor = null,
-        ?string $roomNumber = null,
+        ?ConsultationRoom $room = null,
         ?string $notes = null,
         ?CarbonInterface $at = null,
     ): QueueTicket {
-        $ticket = DB::transaction(function () use ($ticket, $event, $actorType, $actor, $roomNumber, $notes, $at): QueueTicket {
+        $ticket = DB::transaction(function () use ($ticket, $event, $actorType, $actor, $room, $notes, $at): QueueTicket {
             $ticket = QueueTicket::query()
                 ->whereKey($ticket->id)
                 ->lockForUpdate()
@@ -122,10 +122,18 @@ class QueueStateMachineService
             $fromState = $ticket->state;
             $toState = $this->resolveTargetState($ticket, $event);
 
-            if ($event === TicketEvent::CallToRoom && blank($roomNumber)) {
-                throw new InvalidStateTransitionException(
-                    "Event [{$event->value}] requires a room number."
-                );
+            if ($event === TicketEvent::CallToRoom) {
+                if ($room === null) {
+                    throw new InvalidStateTransitionException(
+                        "Event [{$event->value}] requires a consultation room."
+                    );
+                }
+
+                if ($room->clinic_id !== $ticket->clinic_id) {
+                    throw new InvalidStateTransitionException(
+                        "Room [{$room->room_number}] does not belong to the ticket's clinic."
+                    );
+                }
             }
 
             $ticket->state = $toState;
@@ -138,8 +146,8 @@ class QueueStateMachineService
                 }
             }
 
-            if ($roomNumber !== null) {
-                $ticket->room_number = $roomNumber;
+            if ($room !== null) {
+                $ticket->room_id = $room->id;
             }
 
             $ticket->{self::STATE_TIMESTAMP_COLUMNS[$toState->value]} = $at ?? now();
@@ -183,6 +191,7 @@ class QueueStateMachineService
     {
         return QueueTicket::query()
             ->forClinicOnDate($clinicId, $queueDate)
+            ->with(['patient', 'room'])
             ->orderByDesc('sequence_number')
             ->get();
     }

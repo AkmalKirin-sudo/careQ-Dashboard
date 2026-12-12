@@ -19,13 +19,12 @@ class QueueTicket extends Model
     protected $fillable = [
         'uuid',
         'clinic_id',
+        'patient_id',
+        'room_id',
         'queue_date',
         'sequence_number',
         'ticket_number',
-        'patient_name',
-        'patient_phone',
         'state',
-        'room_number',
         'outer_geofence_verified',
         'inner_geofence_verified',
         'scheduled_at',
@@ -55,6 +54,16 @@ class QueueTicket extends Model
     public function clinic(): BelongsTo
     {
         return $this->belongsTo(Clinic::class);
+    }
+
+    public function patient(): BelongsTo
+    {
+        return $this->belongsTo(Patient::class);
+    }
+
+    public function room(): BelongsTo
+    {
+        return $this->belongsTo(ConsultationRoom::class, 'room_id');
     }
 
     public function stateLogs(): HasMany

@@ -6,6 +6,8 @@ use App\Enums\TicketEvent;
 use App\Enums\TicketState;
 use App\Exceptions\InvalidStateTransitionException;
 use App\Models\Clinic;
+use App\Models\ConsultationRoom;
+use App\Models\Patient;
 use App\Models\TicketStateLog;
 use App\Models\User;
 use App\Services\QueueStateMachineService;
@@ -31,9 +33,23 @@ class QueueStateMachineTest extends TestCase
         $this->clinic = Clinic::factory()->create();
     }
 
+    private function makePatient(string $name): Patient
+    {
+        return Patient::factory()->create(['full_name' => $name]);
+    }
+
+    private function makeRoom(string $roomNumber = 'Room 1'): ConsultationRoom
+    {
+        return ConsultationRoom::factory()->for($this->clinic)->create(['room_number' => $roomNumber]);
+    }
+
     public function test_drawing_a_ticket_creates_a_scheduled_ticket_with_audit_log(): void
     {
-        $ticket = $this->stateMachine->issueTicket($this->clinic, 'Aisyah binti Hamid', geofence: ['outer_geofence_verified' => true]);
+        $ticket = $this->stateMachine->issueTicket(
+            $this->clinic,
+            $this->makePatient('Aisyah binti Hamid'),
+            geofence: ['outer_geofence_verified' => true],
+        );
 
         $this->assertSame(TicketState::Scheduled, $ticket->state);
         $this->assertSame('A-001', $ticket->ticket_number);
@@ -50,8 +66,8 @@ class QueueStateMachineTest extends TestCase
 
     public function test_sequence_numbers_increment_per_clinic_and_date(): void
     {
-        $first = $this->stateMachine->issueTicket($this->clinic, 'Patient One');
-        $second = $this->stateMachine->issueTicket($this->clinic, 'Patient Two');
+        $first = $this->stateMachine->issueTicket($this->clinic, $this->makePatient('Patient One'));
+        $second = $this->stateMachine->issueTicket($this->clinic, $this->makePatient('Patient Two'));
 
         $this->assertSame(1, $first->sequence_number);
         $this->assertSame(2, $second->sequence_number);
@@ -60,17 +76,19 @@ class QueueStateMachineTest extends TestCase
 
     public function test_full_lifecycle_reaches_completed(): void
     {
-        $ticket = $this->stateMachine->issueTicket($this->clinic, 'Tan Wei Ling', geofence: [
-            'outer_geofence_verified' => true,
-            'inner_geofence_verified' => true,
-        ]);
+        $ticket = $this->stateMachine->issueTicket(
+            $this->clinic,
+            $this->makePatient('Tan Wei Ling'),
+            geofence: ['outer_geofence_verified' => true, 'inner_geofence_verified' => true],
+        );
 
         $ticket = $this->stateMachine->transition($ticket, TicketEvent::CheckIn, 'patient');
         $this->assertSame(TicketState::Waiting, $ticket->state);
 
-        $ticket = $this->stateMachine->transition($ticket, TicketEvent::CallToRoom, 'staff', roomNumber: 'Room 2');
+        $room = $this->makeRoom('Room 2');
+        $ticket = $this->stateMachine->transition($ticket, TicketEvent::CallToRoom, 'staff', room: $room);
         $this->assertSame(TicketState::Engaged, $ticket->state);
-        $this->assertSame('Room 2', $ticket->room_number);
+        $this->assertSame($room->id, $ticket->room_id);
 
         $ticket = $this->stateMachine->transition($ticket, TicketEvent::FinishSession, 'staff');
         $this->assertSame(TicketState::Completed, $ticket->state);
@@ -80,46 +98,75 @@ class QueueStateMachineTest extends TestCase
 
     public function test_invalid_transition_from_scheduled_is_rejected(): void
     {
-        $ticket = $this->stateMachine->issueTicket($this->clinic, 'Lim Chong Wei');
+        $ticket = $this->stateMachine->issueTicket($this->clinic, $this->makePatient('Lim Chong Wei'));
+        $room = $this->makeRoom();
 
         $this->expectException(InvalidStateTransitionException::class);
         $this->expectExceptionMessage('cannot be applied from state [scheduled]');
 
-        $this->stateMachine->transition($ticket, TicketEvent::CallToRoom, 'staff', roomNumber: 'Room 1');
+        $this->stateMachine->transition($ticket, TicketEvent::CallToRoom, 'staff', room: $room);
     }
 
-    public function test_call_to_room_requires_a_room_number(): void
+    public function test_call_to_room_requires_a_room(): void
     {
-        $ticket = $this->stateMachine->issueTicket($this->clinic, 'Patient', geofence: ['outer_geofence_verified' => true, 'inner_geofence_verified' => true]);
+        $ticket = $this->stateMachine->issueTicket(
+            $this->clinic,
+            $this->makePatient('Patient'),
+            geofence: ['outer_geofence_verified' => true, 'inner_geofence_verified' => true],
+        );
         $ticket = $this->stateMachine->transition($ticket, TicketEvent::CheckIn, 'patient');
 
         $this->expectException(InvalidStateTransitionException::class);
-        $this->expectExceptionMessage('requires a room number');
+        $this->expectExceptionMessage('requires a consultation room');
 
-        $this->stateMachine->transition($ticket, TicketEvent::CallToRoom, 'staff', roomNumber: null);
+        $this->stateMachine->transition($ticket, TicketEvent::CallToRoom, 'staff');
+    }
+
+    public function test_room_must_belong_to_the_tickets_clinic(): void
+    {
+        $ticket = $this->stateMachine->issueTicket(
+            $this->clinic,
+            $this->makePatient('Patient'),
+            geofence: ['outer_geofence_verified' => true, 'inner_geofence_verified' => true],
+        );
+        $ticket = $this->stateMachine->transition($ticket, TicketEvent::CheckIn, 'patient');
+
+        $foreignRoom = ConsultationRoom::factory()->create(['room_number' => 'Room 9']);
+
+        $this->expectException(InvalidStateTransitionException::class);
+        $this->expectExceptionMessage("does not belong to the ticket's clinic");
+
+        $this->stateMachine->transition($ticket, TicketEvent::CallToRoom, 'staff', room: $foreignRoom);
     }
 
     public function test_terminal_states_are_immutable(): void
     {
-        $ticket = $this->stateMachine->issueTicket($this->clinic, 'Patient', geofence: ['outer_geofence_verified' => true, 'inner_geofence_verified' => true]);
+        $ticket = $this->stateMachine->issueTicket(
+            $this->clinic,
+            $this->makePatient('Patient'),
+            geofence: ['outer_geofence_verified' => true, 'inner_geofence_verified' => true],
+        );
         $ticket = $this->stateMachine->transition($ticket, TicketEvent::CheckIn, 'patient');
         $ticket = $this->stateMachine->transition($ticket, TicketEvent::NoShow, 'staff');
 
         $this->assertSame(TicketState::Missed, $ticket->state);
 
+        $room = $this->makeRoom();
+
         $this->expectException(InvalidStateTransitionException::class);
         $this->expectExceptionMessage('immutable');
 
-        $this->stateMachine->transition($ticket, TicketEvent::CallToRoom, 'staff', roomNumber: 'Room 1');
+        $this->stateMachine->transition($ticket, TicketEvent::CallToRoom, 'staff', room: $room);
     }
 
     public function test_invalid_transition_returns_422_over_http(): void
     {
         $user = User::factory()->create(['clinic_id' => $this->clinic->id]);
-        $ticket = $this->stateMachine->issueTicket($this->clinic, 'HTTP Patient');
+        $room = $this->makeRoom();
+        $ticket = $this->stateMachine->issueTicket($this->clinic, $this->makePatient('HTTP Patient'));
 
         $response = $this->actingAs($user)
-            ->postJson("/queue/tickets/{$ticket->id}/call", ['room_number' => 'Room 1']);
+            ->postJson("/queue/tickets/{$ticket->id}/call", ['room_id' => $room->id]);
 
         $response->assertStatus(422);
         $response->assertJsonPath('message', fn (string $message) => str_contains($message, 'Invalid transition'));
@@ -128,12 +175,14 @@ class QueueStateMachineTest extends TestCase
 
     public function test_state_counts_summarise_all_five_states(): void
     {
-        $this->stateMachine->issueTicket($this->clinic, 'One');
-        $this->stateMachine->issueTicket($this->clinic, 'Two');
-        $second = $this->stateMachine->issueTicket($this->clinic, 'Three', geofence: [
-            'outer_geofence_verified' => true,
-            'inner_geofence_verified' => true,
-        ]);
+        $this->stateMachine->issueTicket($this->clinic, $this->makePatient('One'));
+        $this->stateMachine->issueTicket($this->clinic, $this->makePatient('Two'));
+
+        $second = $this->stateMachine->issueTicket(
+            $this->clinic,
+            $this->makePatient('Three'),
+            geofence: ['outer_geofence_verified' => true, 'inner_geofence_verified' => true],
+        );
         $this->stateMachine->transition($second, TicketEvent::CheckIn, 'patient');
 
         $counts = $this->stateMachine->stateCounts($this->clinic->id);

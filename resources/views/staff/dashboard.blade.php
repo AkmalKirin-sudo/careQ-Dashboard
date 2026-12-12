@@ -40,10 +40,12 @@
          data-moh-target="{{ $mohTarget }}"
          data-summary='{{ json_encode($summary) }}'
          data-analytics='{{ json_encode($analytics) }}'
+         data-rooms='{{ json_encode($clinic->rooms()->orderBy('room_number')->get(['id', 'room_number'])) }}'
          data-tickets='{{ json_encode($tickets->map(fn ($t) => [
              'id' => $t->id,
              'uuid' => $t->uuid,
              'ticket_number' => $t->ticket_number,
+             'patient_name' => $t->patient?->full_name,
              'patient_name' => $t->patient_name,
              'state' => $t->state?->value,
              'room_number' => $t->room_number,

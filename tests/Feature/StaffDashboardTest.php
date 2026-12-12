@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\TicketState;
+use App\Models\Patient;
 use App\Models\User;
 use App\Services\GeofenceService;
 use Database\Seeders\ClinicDemoSeeder;
@@ -64,10 +65,11 @@ class StaffDashboardTest extends TestCase
         $response->assertJsonPath('ticket.ticket_number', 'A-016');
         $response->assertJsonPath('ticket.state', TicketState::Scheduled->value);
 
-        // Geofence flags are no longer hard-coded — verification happens
-        // through the location endpoint.
+        // A patient record is created for the ticket; geofence flags are
+        // NOT hard-coded — verification happens through the location API.
+        $patient = Patient::query()->where('full_name', 'Simulated Patient')->firstOrFail();
         $this->assertDatabaseHas('queue_tickets', [
-            'patient_name' => 'Simulated Patient',
+            'patient_id' => $patient->id,
             'outer_geofence_verified' => false,
         ]);
 
@@ -86,7 +88,7 @@ class StaffDashboardTest extends TestCase
         $locationResponse->assertJsonPath('check_in_allowed', false);
 
         $this->assertDatabaseHas('queue_tickets', [
-            'patient_name' => 'Simulated Patient',
+            'patient_id' => $patient->id,
             'outer_geofence_verified' => true,
             'inner_geofence_verified' => false,
         ]);

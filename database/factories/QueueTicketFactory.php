@@ -4,6 +4,7 @@ namespace Database\Factories;
 
 use App\Enums\TicketState;
 use App\Models\Clinic;
+use App\Models\Patient;
 use App\Models\QueueTicket;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Str;
@@ -21,11 +22,10 @@ class QueueTicketFactory extends Factory
         return [
             'uuid' => Str::uuid()->toString(),
             'clinic_id' => Clinic::factory(),
+            'patient_id' => Patient::factory(),
             'queue_date' => now()->toDateString(),
             'sequence_number' => $sequence,
             'ticket_number' => sprintf('A-%03d', $sequence),
-            'patient_name' => $this->faker->name(),
-            'patient_phone' => null,
             'state' => TicketState::Scheduled,
             'outer_geofence_verified' => false,
             'inner_geofence_verified' => false,

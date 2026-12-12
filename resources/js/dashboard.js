@@ -32,6 +32,7 @@ let state = {
     summary: JSON.parse(root.dataset.summary),
     analytics: JSON.parse(root.dataset.analytics),
     tickets: JSON.parse(root.dataset.tickets),
+    rooms: JSON.parse(root.dataset.rooms),
 };
 
 const searchQueries = {};
@@ -250,7 +251,7 @@ function renderActions(ticket) {
                 <span class="inline-flex items-center gap-1.5">
                     <select data-room-for="${ticket.id}" aria-label="Room"
                         class="rounded-full border-careq-200 bg-careq-100 text-xs font-medium text-careq-900 focus:border-careq-400 focus-visible:ring-2 focus-visible:ring-careq-400/50">
-                        ${['Room 1', 'Room 2', 'Room 3', 'Room 4'].map((room) => `<option value="${room}" class="bg-white">${room}</option>`).join('')}
+                        ${state.rooms.map((room) => `<option value="${room.id}" class="bg-white">${escapeHtml(room.room_number)}</option>`).join('')}
                     </select>
                     <button data-action="call" data-id="${ticket.id}"
                         class="${BUTTON_BASE} bg-careq-900 text-white hover:bg-careq-700 focus-visible:ring-careq-500 shadow-sm shadow-careq-900/25">
@@ -451,7 +452,7 @@ async function triggerAction(button) {
     const body = {};
 
     if (action === 'call') {
-        body.room_number = document.querySelector(`[data-room-for="${id}"]`)?.value ?? 'Room 1';
+        body.room_id = Number(document.querySelector(`[data-room-for="${id}"]`)?.value ?? state.rooms[0]?.id);
     }
 
     if (action === 'void') {
