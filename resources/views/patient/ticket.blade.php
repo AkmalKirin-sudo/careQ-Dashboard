@@ -50,10 +50,10 @@
                             class="rounded-full px-3 py-2 text-xs font-semibold">{{ __('Real Device GPS') }}</button>
                     <button type="button" data-gps="hospital"
                             class="rounded-full px-3 py-2 text-xs font-semibold">{{ __('Jasin Hospital') }}</button>
-                    <button type="button" data-gps="3000"
-                            class="rounded-full px-3 py-2 text-xs font-semibold">{{ __('Simulated 3 km') }}</button>
-                    <button type="button" data-gps="40"
-                            class="rounded-full px-3 py-2 text-xs font-semibold">{{ __('Simulated 40 m') }}</button>
+                    <button type="button" data-gps="2800"
+                            class="rounded-full px-3 py-2 text-xs font-semibold">{{ __('Simulated 2.8 km') }}</button>
+                    <button type="button" data-gps="45"
+                            class="rounded-full px-3 py-2 text-xs font-semibold">{{ __('Simulated 45 m') }}</button>
                     <button type="button" data-gps="6500"
                             class="rounded-full px-3 py-2 text-xs font-semibold col-span-2">{{ __('Simulated 6.5 km') }}</button>
                 </div>

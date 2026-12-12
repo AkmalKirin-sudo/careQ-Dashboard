@@ -218,8 +218,8 @@ class PatientPwaTest extends TestCase
         $response->assertOk();
         $response->assertSee($this->clinic->name);
         $response->assertSee('Viva Demo GPS Toggle');
-        $response->assertSee('Simulated 3 km');
-        $response->assertSee('Simulated 40 m');
+        $response->assertSee('Simulated 2.8 km');
+        $response->assertSee('Simulated 45 m');
     }
 
     public function test_demo_mode_is_no_longer_required_for_the_gps_toggle(): void

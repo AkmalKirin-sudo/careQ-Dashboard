@@ -104,12 +104,12 @@
                     <button type="button" @click="setGpsSource('hospital')"
                             :class="gpsSource === 'hospital' ? 'bg-careq-900 text-white' : 'bg-careq-100 text-careq-900 ring-1 ring-careq-200'"
                             class="rounded-full px-3 py-2 text-xs font-semibold transition">{{ __('Jasin Hospital') }}</button>
-                    <button type="button" @click="setGpsSource('3000')"
-                            :class="gpsSource === '3000' ? 'bg-careq-900 text-white' : 'bg-careq-100 text-careq-900 ring-1 ring-careq-200'"
-                            class="rounded-full px-3 py-2 text-xs font-semibold transition">{{ __('Simulated 3 km') }}</button>
-                    <button type="button" @click="setGpsSource('40')"
-                            :class="gpsSource === '40' ? 'bg-careq-900 text-white' : 'bg-careq-100 text-careq-900 ring-1 ring-careq-200'"
-                            class="rounded-full px-3 py-2 text-xs font-semibold transition">{{ __('Simulated 40 m') }}</button>
+                    <button type="button" @click="setGpsSource('2800')"
+                            :class="gpsSource === '2800' ? 'bg-careq-900 text-white' : 'bg-careq-100 text-careq-900 ring-1 ring-careq-200'"
+                            class="rounded-full px-3 py-2 text-xs font-semibold transition">{{ __('Simulated 2.8 km') }}</button>
+                    <button type="button" @click="setGpsSource('45')"
+                            :class="gpsSource === '45' ? 'bg-careq-900 text-white' : 'bg-careq-100 text-careq-900 ring-1 ring-careq-200'"
+                            class="rounded-full px-3 py-2 text-xs font-semibold transition">{{ __('Simulated 45 m') }}</button>
                     <button type="button" @click="setGpsSource('6500')"
                             :class="gpsSource === '6500' ? 'bg-rose-600 text-white' : 'bg-rose-50 text-rose-600 ring-1 ring-rose-200'"
                             class="rounded-full px-3 py-2 text-xs font-semibold transition col-span-2">{{ __('Simulated 6.5 km') }}</button>
