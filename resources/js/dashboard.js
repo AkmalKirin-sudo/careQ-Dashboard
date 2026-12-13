@@ -688,10 +688,22 @@ async function simulateIncomingPatient(button) {
     });
 }
 
+// Monotonic guard: only the most recently REQUESTED snapshot may be
+// applied. Concurrent refreshes (staff action + WebSocket broadcast)
+// can resolve out of order — without this guard a stale response that
+// resolves last overwrites fresh state and "un-renders" the queue.
+let refreshGeneration = 0;
+
 async function refresh() {
+    const generation = ++refreshGeneration;
+
     try {
         const response = await fetch(config.dataEndpoint, { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
         const payload = await response.json();
+
+        if (generation !== refreshGeneration) {
+            return;
+        }
 
         state.summary = payload.summary;
         state.analytics = payload.analytics;
