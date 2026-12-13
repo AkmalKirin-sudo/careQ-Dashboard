@@ -119,8 +119,12 @@ class GeofenceTest extends TestCase
             ->assertNotFound();
     }
 
-    public function test_check_in_is_rejected_without_inner_geofence_verification(): void
+    public function test_staff_check_in_is_physical_attestation_and_is_allowed_without_gps_flags(): void
     {
+        // Staff actorType = physical presence attested at the counter
+        // (walk-in registration). The FSM permits the check-in while the
+        // GPS flags stay honestly false; patient check-ins remain gated
+        // by the inner geofence (see PatientPwaTest).
         $user = User::factory()->create(['clinic_id' => $this->clinic->id]);
 
         $ticket = QueueTicket::factory()->for($this->clinic)->create();
@@ -128,8 +132,9 @@ class GeofenceTest extends TestCase
         $response = $this->actingAs($user)
             ->postJson("/queue/tickets/{$ticket->id}/check-in", []);
 
-        $response->assertStatus(422);
-        $response->assertJsonPath('message', fn (string $message) => str_contains($message, 'inner geofence'));
-        $this->assertSame(TicketState::Scheduled, $ticket->refresh()->state);
+        $response->assertOk();
+        $this->assertSame(TicketState::Waiting, $ticket->refresh()->state);
+        $this->assertFalse($ticket->outer_geofence_verified);
+        $this->assertFalse($ticket->inner_geofence_verified);
     }
 }

@@ -61,8 +61,9 @@ class QueueStateMachineService
         ?User $actor = null,
         string $actorType = 'patient',
         ?CarbonInterface $at = null,
+        string $source = 'online',
     ): QueueTicket {
-        $ticket = DB::transaction(function () use ($clinic, $patient, $geofence, $actor, $actorType, $at): QueueTicket {
+        $ticket = DB::transaction(function () use ($clinic, $patient, $geofence, $actor, $actorType, $at, $source): QueueTicket {
             $queueDate = ($at ?? now())->toDateString();
 
             // Include soft-deleted (voided) tickets so their sequence
@@ -85,6 +86,7 @@ class QueueStateMachineService
                 'queue_date' => $queueDate,
                 'sequence_number' => $sequenceNumber,
                 'ticket_number' => sprintf('A-%03d', $sequenceNumber),
+                'source' => $source,
                 'state' => TicketState::Scheduled,
                 'outer_geofence_verified' => $geofence['outer_geofence_verified'] ?? false,
                 'inner_geofence_verified' => $geofence['inner_geofence_verified'] ?? false,
@@ -138,13 +140,20 @@ class QueueStateMachineService
 
             $ticket->state = $toState;
 
-            if ($event === TicketEvent::CheckIn) {
+            if ($event === TicketEvent::CheckIn && $actorType !== 'staff') {
                 if (! $ticket->inner_geofence_verified) {
                     throw new InvalidStateTransitionException(
                         "Ticket [{$ticket->ticket_number}] cannot check in: patient has not been verified inside the {$ticket->clinic->inner_radius_m} m inner geofence."
                     );
                 }
             }
+
+            // actorType 'staff' may pass the CheckIn guard WITHOUT geofence
+            // verification: it represents a WALK-IN patient whose physical
+            // presence is attested by the staff member at the counter. The
+            // GPS flags are deliberately left untouched (false) — the audit
+            // trail records the staff attestation instead of fabricating
+            // satellite-verification claims.
 
             if ($room !== null) {
                 $ticket->room_id = $room->id;

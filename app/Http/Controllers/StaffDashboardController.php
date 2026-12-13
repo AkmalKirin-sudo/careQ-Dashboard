@@ -61,6 +61,7 @@ class StaffDashboardController extends Controller
                 'ticket_number' => $ticket->ticket_number,
                 'patient_name' => $ticket->patient?->full_name,
                 'state' => $ticket->state?->value,
+                'source' => $ticket->source,
                 'room_id' => $ticket->room_id,
                 'room_number' => $ticket->room?->room_number,
                 'scheduled_at' => $ticket->scheduled_at?->toIso8601String(),
@@ -117,6 +118,67 @@ class StaffDashboardController extends Controller
         $this->apply($ticket, TicketEvent::CheckIn, 'staff', 'Simulated 100 m check-in (Phase 1 helper)');
 
         return response()->json(['message' => 'Patient checked in.']);
+    }
+
+    /**
+     * Register a WALK-IN patient (no app) at the counter. The ticket
+     * enters the SAME atomic sequence as online draws, then checks in
+     * immediately — physical presence is attested by the staff member,
+     * so the GPS flags stay honestly false and the audit trail records
+     * "Walk-in registered at counter" instead.
+     */
+    public function walkIn(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'patient_name' => ['required', 'string', 'max:100'],
+            'patient_phone' => ['nullable', 'string', 'max:20'],
+        ]);
+
+        $patient = Patient::query()->firstOrCreate(
+            [
+                'full_name' => $validated['patient_name'],
+                'phone_number' => $validated['patient_phone'] ?? null,
+            ],
+            ['session_token' => (string) Str::uuid()],
+        );
+
+        $active = $patient->tickets()
+            ->whereDate('queue_date', now()->toDateString())
+            ->whereIn('state', [TicketState::Scheduled->value, TicketState::Waiting->value, TicketState::Engaged->value])
+            ->first();
+
+        if ($active) {
+            return response()->json([
+                'message' => "{$patient->full_name} already has an active ticket ({$active->ticket_number}) today.",
+            ], 409);
+        }
+
+        $ticket = $this->stateMachine->issueTicket(
+            clinic: $this->currentClinic(),
+            patient: $patient,
+            actor: Auth::user(),
+            actorType: 'staff',
+            source: 'walk_in',
+        );
+
+        $ticket = $this->stateMachine->transition(
+            $ticket,
+            TicketEvent::CheckIn,
+            'staff',
+            Auth::user(),
+            notes: 'Walk-in registered at counter',
+        );
+
+        return response()->json([
+            'message' => "Walk-in registered — {$ticket->ticket_number} is now in the On-Site Ready queue.",
+            'ticket' => [
+                'ticket_number' => $ticket->ticket_number,
+                'patient_name' => $patient->full_name,
+                'state' => $ticket->state->value,
+                'uuid' => $ticket->uuid,
+                'source' => $ticket->source,
+            ],
+        ], 201);
     }
 
     public function timeout(QueueTicket $ticket): JsonResponse

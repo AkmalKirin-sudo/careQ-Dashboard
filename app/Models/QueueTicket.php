@@ -24,6 +24,7 @@ class QueueTicket extends Model
         'queue_date',
         'sequence_number',
         'ticket_number',
+        'source',
         'state',
         'outer_geofence_verified',
         'inner_geofence_verified',

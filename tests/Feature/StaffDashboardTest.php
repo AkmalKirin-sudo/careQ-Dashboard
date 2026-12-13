@@ -2,7 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Enums\TicketEvent;
 use App\Enums\TicketState;
+use App\Models\Clinic;
 use App\Models\Patient;
 use App\Models\QueueTicket;
 use App\Models\User;
@@ -65,6 +67,110 @@ class StaffDashboardTest extends TestCase
                 ],
             ],
         ]);
+    }
+
+    public function test_walk_in_registration_checks_the_patient_in_without_geofence_flags(): void
+    {
+        $this->seed(ClinicDemoSeeder::class);
+
+        $user = User::query()->where('email', 'staff@careq.test')->firstOrFail();
+
+        $response = $this->actingAs($user)->postJson('/queue/walk-in', [
+            'patient_name' => 'Walk In Rosnah',
+            'patient_phone' => '0123456789',
+        ]);
+
+        $response->assertCreated();
+        $response->assertJsonPath('ticket.state', TicketState::Waiting->value);
+        $response->assertJsonPath('ticket.source', 'walk_in');
+
+        $ticket = QueueTicket::query()
+            ->where('uuid', $response->json('ticket.uuid'))
+            ->firstOrFail();
+
+        // The GPS verification flags stay honestly FALSE — physical
+        // presence was attested by staff, not verified by satellites.
+        $this->assertFalse($ticket->outer_geofence_verified);
+        $this->assertFalse($ticket->inner_geofence_verified);
+        $this->assertSame('walk_in', $ticket->source);
+        $this->assertSame(TicketState::Waiting, $ticket->state);
+        $this->assertNotNull($ticket->checked_in_at);
+
+        $this->assertDatabaseHas('ticket_state_logs', [
+            'ticket_id' => $ticket->id,
+            'event_name' => TicketEvent::CheckIn->value,
+            'actor_type' => 'staff',
+            'notes' => 'Walk-in registered at counter',
+        ]);
+    }
+
+    public function test_walk_in_and_online_draws_share_one_atomic_sequence_counter(): void
+    {
+        $this->seed(ClinicDemoSeeder::class);
+
+        $user = User::query()->where('email', 'staff@careq.test')->firstOrFail();
+        $clinic = Clinic::query()->firstOrFail();
+
+        // Online draw through the patient PWA API (real geofence path).
+        $coordinates = GeofenceService::coordinatesOffsetFrom($clinic, 2800);
+
+        $drawn = $this->postJson('/api/pwa/tickets/draw', [
+            'clinic_id' => $clinic->id,
+            'full_name' => 'Online Aminah',
+            'latitude' => $coordinates['latitude'],
+            'longitude' => $coordinates['longitude'],
+        ]);
+        $drawn->assertCreated();
+
+        // Walk-in registered at the counter straight afterwards.
+        $walkIn = $this->actingAs($user)->postJson('/queue/walk-in', [
+            'patient_name' => 'Walk In Salmah',
+        ]);
+        $walkIn->assertCreated();
+
+        $onlineSequence = QueueTicket::query()
+            ->where('uuid', $drawn->json('ticket.uuid'))
+            ->value('sequence_number');
+
+        $walkInSequence = QueueTicket::query()
+            ->where('uuid', $walkIn->json('ticket.uuid'))
+            ->value('sequence_number');
+
+        $this->assertSame($onlineSequence + 1, $walkInSequence);
+    }
+
+    public function test_staff_check_in_is_permitted_as_physical_attestation_without_gps_flags(): void
+    {
+        // Staff CheckIn = physical attestation at the counter. The FSM
+        // permits the transition while the GPS flags stay false — the
+        // security claim is never fabricated.
+        $this->seed(ClinicDemoSeeder::class);
+
+        $user = User::query()->where('email', 'staff@careq.test')->firstOrFail();
+        $ticket = QueueTicket::query()->where('state', TicketState::Scheduled)->firstOrFail();
+
+        $response = $this->actingAs($user)->postJson("/queue/tickets/{$ticket->id}/check-in");
+
+        $response->assertOk();
+
+        $ticket->refresh();
+
+        $this->assertSame(TicketState::Waiting, $ticket->state);
+        $this->assertFalse($ticket->inner_geofence_verified);
+        $this->assertFalse($ticket->outer_geofence_verified);
+    }
+
+    public function test_walk_in_is_rejected_when_patient_already_has_an_active_ticket(): void
+    {
+        $this->seed(ClinicDemoSeeder::class);
+
+        $user = User::query()->where('email', 'staff@careq.test')->firstOrFail();
+
+        $this->actingAs($user)->postJson('/queue/walk-in', ['patient_name' => 'Dup Halimah'])->assertCreated();
+
+        $response = $this->actingAs($user)->postJson('/queue/walk-in', ['patient_name' => 'Dup Halimah']);
+
+        $response->assertStatus(409);
     }
 
     public function test_dashboard_data_includes_geofence_flags_and_timestamps_after_finish(): void

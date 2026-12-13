@@ -15,14 +15,24 @@
                 </p>
             </div>
             <div class="flex flex-col sm:items-end gap-1.5">
-                <button type="button"
-                        data-action="simulate"
-                        class="inline-flex items-center justify-center gap-2 rounded-full bg-careq-900 px-6 py-3 text-sm font-semibold text-white shadow-sm shadow-careq-900/30 hover:bg-careq-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-careq-900 focus-visible:ring-offset-2 transition">
-                    <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
-                    </svg>
-                    Simulate Incoming Patient (5 km Verified)
-                </button>
+                <div class="flex flex-wrap items-center justify-end gap-2">
+                    <button type="button"
+                            data-action="walk-in"
+                            class="inline-flex items-center justify-center gap-2 rounded-full bg-careq-100 px-5 py-3 text-sm font-bold text-careq-900 ring-1 ring-careq-200 hover:bg-careq-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-careq-900 focus-visible:ring-offset-2 transition">
+                        <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2m9-13a4 4 0 11-8 0 4 4 0 018 0zm6 4v6m3-3h-6"/>
+                        </svg>
+                        Register Walk-in Patient (Counter)
+                    </button>
+                    <button type="button"
+                            data-action="simulate"
+                            class="inline-flex items-center justify-center gap-2 rounded-full bg-careq-900 px-6 py-3 text-sm font-semibold text-white shadow-sm shadow-careq-900/30 hover:bg-careq-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-careq-900 focus-visible:ring-offset-2 transition">
+                        <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
+                        </svg>
+                        Simulate Incoming Patient (5 km Verified)
+                    </button>
+                </div>
                 <p class="text-xs text-gray-400">
                     Last updated <span id="last-updated" class="font-medium tabular-nums text-gray-500">—</span>
                 </p>

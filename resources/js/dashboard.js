@@ -171,19 +171,24 @@ function bindSearchInputs() {
     });
 }
 
-function renderRow(ticket) {
-    const time = formatTime(
-        ticket.checked_in_at ?? ticket.scheduled_at ?? ticket.engaged_at ?? ticket.completed_at ?? ticket.missed_at,
-    );
+    const renderRow = (ticket) => {
+        const time = formatTime(
+            ticket.checked_in_at ?? ticket.scheduled_at ?? ticket.engaged_at ?? ticket.completed_at ?? ticket.missed_at,
+        );
 
-    const geofence = [
-        ticket.outer_geofence_verified
-            ? '<span class="inline-flex items-center rounded-full bg-careq-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">5 km</span>'
-            : '',
-        ticket.inner_geofence_verified
-            ? '<span class="inline-flex items-center rounded-full bg-careq-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">100 m</span>'
-            : '',
-    ].filter(Boolean).join(' ') || '<span class="text-xs text-gray-400">—</span>';
+        // Walk-in tickets were attested physically at the counter — their
+        // GPS verification flags are honestly false, so show the counter
+        // badge instead of geofence chips.
+        const geofence = ticket.source === 'walk_in'
+            ? '<span class="inline-flex items-center rounded-full bg-careq-200 px-2 py-0.5 text-[11px] font-bold text-careq-900">Walk-in (Counter)</span>'
+            : [
+                ticket.outer_geofence_verified
+                    ? '<span class="inline-flex items-center rounded-full bg-careq-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">5 km</span>'
+                    : '',
+                ticket.inner_geofence_verified
+                    ? '<span class="inline-flex items-center rounded-full bg-careq-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">100 m</span>'
+                    : '',
+            ].filter(Boolean).join(' ') || '<span class="text-xs text-gray-400">—</span>';
 
     return `
         <tr data-ticket-row="${ticket.id}" class="text-gray-800 transition hover:bg-gray-50/80">
@@ -388,6 +393,7 @@ function updateCharts() {
 
 const ACTION_ENDPOINTS = {
     simulate: { method: 'POST', url: () => '/queue/simulate' },
+    'walk-in': { method: 'POST', url: () => '/queue/walk-in' },
     timeout: { method: 'POST', url: (id) => `/queue/tickets/${id}/timeout` },
     call: { method: 'POST', url: (id) => `/queue/tickets/${id}/call` },
     'no-show': { method: 'POST', url: (id) => `/queue/tickets/${id}/no-show` },
@@ -457,6 +463,10 @@ async function triggerAction(button) {
 
     if (action === 'simulate') {
         return simulateIncomingPatient(button);
+    }
+
+    if (action === 'walk-in') {
+        return registerWalkIn(button);
     }
 
     const endpoint = ACTION_ENDPOINTS[action];
@@ -545,6 +555,41 @@ function body_room_id_for(id) {
     const roomId = Number(document.querySelector(`[data-room-for="${id}"]`)?.value ?? state.rooms[0]?.id);
 
     return Number.isFinite(roomId) ? roomId : null;
+}
+
+/**
+ * Walk-in registration: a patient arrives at the counter without the
+ * app. Staff enters their details; the system issues a ticket from the
+ * SAME atomic sequence as online draws and checks it in immediately —
+ * physical presence is attested by staff (audit-logged), never by
+ * faked GPS flags.
+ */
+async function registerWalkIn(button) {
+    const name = window.prompt('Walk-in patient name:');
+
+    if (!name || !name.trim()) {
+        return;
+    }
+
+    const phone = window.prompt('Phone number (optional — leave empty to skip):') ?? '';
+
+    await withSpinner(button, async () => {
+        const response = await postJson(ACTION_ENDPOINTS['walk-in'].url(), {
+            patient_name: name.trim(),
+            patient_phone: phone.trim() || null,
+        });
+
+        const payload = await response.json().catch(() => ({}));
+
+        if (!response.ok) {
+            toast(payload.message ?? `Request failed (${response.status})`, 'error');
+
+            return;
+        }
+
+        toast(payload.message ?? 'Walk-in registered');
+        await refresh();
+    });
 }
 
 /* ------------------------------------------------------------------ */
