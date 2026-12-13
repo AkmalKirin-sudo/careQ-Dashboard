@@ -11,11 +11,7 @@
         <!-- PWA -->
         <link rel="manifest" href="/manifest.json">
         <link rel="icon" href="/icons/careq-icon.svg" type="image/svg+xml">
-        <link rel="apple-touch-icon" href="/icons/careq-icon.svg">
-
-        <!-- Fonts -->
-        <link rel="preconnect" href="https://fonts.bunny.net">
-        <link href="https://fonts.bunny.net/css?family=figtree:400,500,600,700&display=swap" rel="stylesheet" />
+        <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 
         <!-- Runtime broadcast config (Pusher connection for Laravel Echo) -->
         <script>
@@ -25,13 +21,6 @@
             ]);
         </script>
 
-        <!-- Scripts -->
-        <script>
-            window.__BROADCAST__ = @json([
-                'key' => config('broadcasting.connections.pusher.key'),
-                'cluster' => config('broadcasting.connections.pusher.options.cluster'),
-            ]);
-        </script>
         @vite(['resources/css/app.css', 'resources/js/app.js'])
     </head>
     <body class="font-sans text-gray-900 antialiased bg-careq-50">

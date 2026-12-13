@@ -14,6 +14,11 @@ const PRECACHE_URLS = [
     '/pwa-offline',
     '/icons/careq-icon.svg',
     '/icons/careq-icon-maskable.svg',
+    '/icons/careq-icon-192.png',
+    '/icons/careq-icon-512.png',
+    '/icons/careq-icon-maskable-192.png',
+    '/icons/careq-icon-maskable-512.png',
+    '/icons/apple-touch-icon.png',
     '/manifest.json',
 ];
 

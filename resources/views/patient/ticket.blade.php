@@ -9,6 +9,15 @@
          data-clinic-lon="{{ $clinic->longitude }}"
          data-demo="{{ request()->boolean('demo') ? '1' : '0' }}" class="space-y-5">
 
+        {{-- In-app back navigation (native-app feel, not browser back) --}}
+        <a href="{{ route('patient.queue') }}"
+           class="inline-flex items-center gap-1.5 -mt-1 text-sm font-semibold text-careq-900 hover:text-careq-700 transition">
+            <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/>
+            </svg>
+            {{ __('Back to queue') }}
+        </a>
+
         {{-- Voided / cancelled by clinic --}}
         @if ($voided)
             <section class="rounded-2xl bg-rose-50 ring-1 ring-rose-200 p-6 text-center">
@@ -59,18 +68,24 @@
                 </div>
             </div>
 
-            {{-- Queue progress metrics --}}
+            {{-- Queue progress metrics (skeletons until live data arrives) --}}
             <section id="metrics" class="grid grid-cols-3 gap-3">
                 <div class="rounded-2xl bg-white shadow-sm ring-1 ring-gray-100 p-4 text-center">
-                    <div id="waiting-ahead" class="text-2xl font-extrabold text-careq-900 tabular-nums">—</div>
+                    <div id="waiting-ahead" class="text-2xl font-extrabold text-careq-900 tabular-nums">
+                        <span class="inline-block h-8 w-12 rounded-md bg-gray-200 animate-pulse" aria-hidden="true"></span>
+                    </div>
                     <div class="mt-1 text-[10px] font-semibold uppercase tracking-wide text-gray-400">{{ __('Ahead of you') }}</div>
                 </div>
                 <div class="rounded-2xl bg-white shadow-sm ring-1 ring-gray-100 p-4 text-center">
-                    <div id="engaged-count" class="text-2xl font-extrabold text-careq-900 tabular-nums">—</div>
+                    <div id="engaged-count" class="text-2xl font-extrabold text-careq-900 tabular-nums">
+                        <span class="inline-block h-8 w-12 rounded-md bg-gray-200 animate-pulse" aria-hidden="true"></span>
+                    </div>
                     <div class="mt-1 text-[10px] font-semibold uppercase tracking-wide text-gray-400">{{ __('In room now') }}</div>
                 </div>
                 <div class="rounded-2xl bg-white shadow-sm ring-1 ring-gray-100 p-4 text-center">
-                    <div id="waiting-total" class="text-2xl font-extrabold text-careq-900 tabular-nums">—</div>
+                    <div id="waiting-total" class="text-2xl font-extrabold text-careq-900 tabular-nums">
+                        <span class="inline-block h-8 w-12 rounded-md bg-gray-200 animate-pulse" aria-hidden="true"></span>
+                    </div>
                     <div class="mt-1 text-[10px] font-semibold uppercase tracking-wide text-gray-400">{{ __('Total waiting') }}</div>
                 </div>
             </section>

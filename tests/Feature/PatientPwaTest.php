@@ -258,6 +258,24 @@ class PatientPwaTest extends TestCase
         $response->assertOk();
         $response->assertSee($ticket->ticket_number);
         $response->assertSee($this->clinic->name);
+        $response->assertSee('Back to queue');
+        $response->assertSee('animate-pulse');
+    }
+
+    public function test_manifest_references_png_icons_for_ios_and_launcher_support(): void
+    {
+        $manifest = json_decode(file_get_contents(public_path('manifest.json')), true);
+
+        $pngIcons = collect($manifest['icons'])->filter(
+            fn (array $icon) => str_contains((string) $icon['src'], '.png'),
+        );
+
+        $this->assertTrue($pngIcons->contains(
+            fn (array $icon) => str_contains((string) $icon['src'], 'maskable'),
+        ));
+        $this->assertFileExists(public_path('icons/apple-touch-icon.png'));
+        $this->assertFileExists(public_path('icons/careq-icon-512.png'));
+        $this->assertFileExists(public_path('icons/careq-icon-maskable-512.png'));
     }
 
     public function test_ticket_page_returns_404_for_unknown_uuid(): void
