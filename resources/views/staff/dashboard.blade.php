@@ -1,12 +1,13 @@
 <x-app-layout>
     <x-slot name="header">
+        @php($klNow = now()->timezone('Asia/Kuala_Lumpur'))
         <div class="w-full flex items-center gap-4 min-w-0">
             <div class="min-w-0">
                 <h1 class="truncate text-xl sm:text-[28px] font-bold leading-tight tracking-[-0.01em] text-[var(--ink-900)]">
-                    {{ __('Good') }} {{ now()->hour < 12 ? 'Morning' : (now()->hour < 18 ? 'Afternoon' : 'Evening') }}, {{ $clinic->name }}
+                    {{ __('Good') }} {{ $klNow->hour < 12 ? 'Morning' : ($klNow->hour < 18 ? 'Afternoon' : 'Evening') }}, {{ $clinic->name }}
                 </h1>
                 <p class="hidden sm:block mt-0.5 text-sm text-[var(--ink-500)]">
-                    {{ now()->translatedFormat('l, d F Y') }} · {{ $clinic->rooms()->count() }} {{ __('rooms open') }}
+                    {{ $klNow->translatedFormat('l, d F Y') }} · {{ $clinic->rooms()->count() }} {{ __('rooms open') }}
                 </p>
             </div>
 
@@ -77,6 +78,7 @@
              'patient_name' => $t->patient?->full_name,
              'state' => $t->state?->value,
              'source' => $t->source,
+             'room_id' => $t->room_id,
              'room_number' => $t->room_number,
              'scheduled_at' => $t->scheduled_at?->toIso8601String(),
              'checked_in_at' => $t->checked_in_at?->toIso8601String(),
