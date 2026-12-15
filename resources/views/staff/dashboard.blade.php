@@ -147,12 +147,12 @@
 
             {{-- Row 2 — 5-state queue control panel (8 cols, DESIGN.md §7.6–7.7) --}}
             <section aria-label="{{ __('Queue control') }}" class="xl:col-span-8 bg-white rounded-[20px] border border-[var(--border-hairline)] overflow-hidden xl:min-h-[480px] flex flex-col">
-                <div class="border-b border-[var(--border-hairline)] bg-[var(--surface-subtle)]/60 px-4 pt-3 pb-0 sticky top-16 z-20">
+                <div class="border-b border-[var(--border-hairline)] bg-[var(--surface-subtle)] px-4 pt-3 pb-3">
                     <div class="flex flex-wrap gap-2" role="tablist" aria-label="{{ __('Queue state filters') }}">
                         @foreach ([
+                            'scheduled' => ['Off-Site', 'map-pin'],
                             'waiting' => ['On-Site Ready', 'clock'],
                             'engaged' => ['In Consultation', 'stethoscope'],
-                            'scheduled' => ['Off-Site', 'map-pin'],
                             'completed' => ['Completed', 'circle-check'],
                             'missed' => ['Missed', 'user-x'],
                         ] as $state => [$label, $icon])
@@ -161,7 +161,7 @@
                                     :class="tab === '{{ $state }}'
                                         ? 'bg-[var(--ink-900)] text-white shadow-xs'
                                         : 'bg-[var(--surface-subtle)] text-[var(--slate-600)] hover:bg-[#E6F1EE]'"
-                                    class="flex items-center gap-2 rounded-full mb-2 px-4 h-10 text-sm font-semibold transition">
+                                    class="flex items-center gap-2 rounded-full px-4 h-10 text-sm font-semibold transition">
                                 <span class="h-2 w-2 rounded-full" style="background: {{ ['waiting' => '#2AB3A6', 'engaged' => '#34D399', 'scheduled' => '#4A9EE5', 'completed' => '#94A3B8', 'missed' => '#F87171'][$state] }};"></span>
                                 {{ __($label) }}
                                 <span data-tab-count="{{ $state }}"
@@ -299,7 +299,7 @@
 
     <script>
         function careqTabs() {
-            return { tab: 'waiting' };
+            return { tab: 'scheduled' };
         }
     </script>
 
