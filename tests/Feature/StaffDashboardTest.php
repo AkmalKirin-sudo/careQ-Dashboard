@@ -5,10 +5,12 @@ namespace Tests\Feature;
 use App\Enums\TicketEvent;
 use App\Enums\TicketState;
 use App\Models\Clinic;
+use App\Models\ConsultationRoom;
 use App\Models\Patient;
 use App\Models\QueueTicket;
 use App\Models\User;
 use App\Services\GeofenceService;
+use App\Services\QueueStateMachineService;
 use Database\Seeders\ClinicDemoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -180,19 +182,20 @@ class StaffDashboardTest extends TestCase
         $this->seed(ClinicDemoSeeder::class);
 
         $user = User::query()->where('email', 'staff@careq.test')->firstOrFail();
+        $stateMachine = app(QueueStateMachineService::class);
 
         $afternoon = now()->timezone('Asia/Kuala_Lumpur')->startOfDay()->setTime(15, 0)->timezone('UTC');
 
-        $ticket = $this->stateMachine->issueTicket(
+        $ticket = $stateMachine->issueTicket(
             clinic: Clinic::query()->firstOrFail(),
             patient: Patient::factory()->create(),
             geofence: ['outer_geofence_verified' => true, 'inner_geofence_verified' => true],
             at: $afternoon,
         );
 
-        $ticket = $this->stateMachine->transition($ticket, TicketEvent::CheckIn, 'patient', at: $afternoon);
+        $ticket = $stateMachine->transition($ticket, TicketEvent::CheckIn, 'patient', at: $afternoon);
         $room = ConsultationRoom::query()->firstOrFail();
-        $this->stateMachine->transition($ticket, TicketEvent::CallToRoom, 'staff', room: $room, at: $afternoon->copy()->addMinutes(10));
+        $stateMachine->transition($ticket, TicketEvent::CallToRoom, 'staff', room: $room, at: $afternoon->copy()->addMinutes(10));
 
         $response = $this->actingAs($user)->getJson('/dashboard/data');
 
