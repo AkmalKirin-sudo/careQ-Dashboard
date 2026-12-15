@@ -136,6 +136,29 @@ class QueueStateMachineService
                         "Room [{$room->room_number}] does not belong to the ticket's clinic."
                     );
                 }
+
+                // Room occupancy guard: ONE consultation per room at a
+                // time. The room row is locked so concurrent CallToRoom
+                // transitions for the same room serialise — the second
+                // caller re-reads occupancy after the first commits.
+                $room = ConsultationRoom::query()
+                    ->whereKey($room->id)
+                    ->lockForUpdate()
+                    ->firstOrFail();
+
+                $occupant = QueueTicket::query()
+                    ->where('clinic_id', $ticket->clinic_id)
+                    ->where('room_id', $room->id)
+                    ->whereDate('queue_date', $ticket->queue_date->toDateString())
+                    ->where('state', TicketState::Engaged)
+                    ->whereKeyNot($ticket->id)
+                    ->first();
+
+                if ($occupant) {
+                    throw new InvalidStateTransitionException(
+                        "Room [{$room->room_number}] is occupied by {$occupant->ticket_number} ({$occupant->patient?->full_name}) — finish that session before calling the next patient."
+                    );
+                }
             }
 
             $ticket->state = $toState;

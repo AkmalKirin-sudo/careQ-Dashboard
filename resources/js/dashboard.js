@@ -432,7 +432,18 @@ function renderActions(ticket) {
                 <span class="inline-flex items-center gap-1.5">
                     <select data-room-for="${ticket.id}" aria-label="Room"
                         class="${SELECT_BASE}">
-                        ${state.rooms.map((room) => `<option value="${room.id}" class="bg-white">${escapeHtml(room.room_number)}</option>`).join('')}
+                        ${state.rooms.map((room) => {
+                            // Rooms already holding a consultation are
+                            // disabled until that session finishes
+                            // (FSM occupancy guard enforces this too).
+                            const occupied = state.tickets.some(
+                                (other) => other.id !== ticket.id
+                                    && other.state === 'engaged'
+                                    && other.room_id === room.id,
+                            );
+
+                            return `<option value="${room.id}" class="bg-white" ${occupied ? 'disabled' : ''}>${escapeHtml(room.room_number)}${occupied ? ' — in use' : ''}</option>`;
+                        }).join('')}
                     </select>
                     <button data-action="call" data-id="${ticket.id}"
                         class="${BUTTON_PRIMARY}">
@@ -686,6 +697,7 @@ const ACTION_RESULT_STATE = {
     timeout: 'missed',
     'no-show': 'missed',
     call: 'engaged',
+    'check-in': 'waiting',
 };
 
 const SPINNER = '<svg class="h-3.5 w-3.5 animate-spin" fill="none" viewBox="0 0 24 24" aria-hidden="true"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/><path class="opacity-90" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"/></svg>';
@@ -922,7 +934,12 @@ async function checkInAtSimulatedDistance(button, id) {
         }
 
         toast(`${location.ticket_number} checked in (${formatDistance(location.distance_m)} from clinic)`);
+
+        // Optimistic update: move the row Off-Site → On-Site Ready
+        // immediately; the refresh + safety re-sync reconcile after.
+        applyLocalTransition('check-in', id);
         await refresh();
+        setTimeout(() => refresh(), 1500);
     });
 }
 

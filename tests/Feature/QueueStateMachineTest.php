@@ -139,6 +139,58 @@ class QueueStateMachineTest extends TestCase
         $this->stateMachine->transition($ticket, TicketEvent::CallToRoom, 'staff', room: $foreignRoom);
     }
 
+    public function test_call_to_room_is_rejected_when_room_is_occupied(): void
+    {
+        // One consultation per room at a time: the second patient cannot
+        // be called into a room still holding the first.
+        $room = ConsultationRoom::factory()->for($this->clinic)->create(['room_number' => 'Room 1']);
+
+        $first = $this->stateMachine->issueTicket(
+            $this->clinic,
+            $this->makePatient('First Patient'),
+            geofence: ['outer_geofence_verified' => true, 'inner_geofence_verified' => true],
+        );
+        $first = $this->stateMachine->transition($first, TicketEvent::CheckIn, 'patient');
+        $first = $this->stateMachine->transition($first, TicketEvent::CallToRoom, 'staff', room: $room);
+
+        $second = $this->stateMachine->issueTicket(
+            $this->clinic,
+            $this->makePatient('Second Patient'),
+            geofence: ['outer_geofence_verified' => true, 'inner_geofence_verified' => true],
+        );
+        $second = $this->stateMachine->transition($second, TicketEvent::CheckIn, 'patient');
+
+        $this->expectException(InvalidStateTransitionException::class);
+        $this->expectExceptionMessage("Room [{$room->room_number}] is occupied by {$first->ticket_number}");
+
+        $this->stateMachine->transition($second, TicketEvent::CallToRoom, 'staff', room: $room);
+    }
+
+    public function test_call_to_room_is_allowed_again_after_previous_patient_completes(): void
+    {
+        $room = ConsultationRoom::factory()->for($this->clinic)->create(['room_number' => 'Room 1']);
+
+        $first = $this->stateMachine->issueTicket(
+            $this->clinic,
+            $this->makePatient('First Patient'),
+            geofence: ['outer_geofence_verified' => true, 'inner_geofence_verified' => true],
+        );
+        $first = $this->stateMachine->transition($first, TicketEvent::CheckIn, 'patient');
+        $first = $this->stateMachine->transition($first, TicketEvent::CallToRoom, 'staff', room: $room);
+        $this->stateMachine->transition($first, TicketEvent::FinishSession, 'staff');
+
+        $second = $this->stateMachine->issueTicket(
+            $this->clinic,
+            $this->makePatient('Second Patient'),
+            geofence: ['outer_geofence_verified' => true, 'inner_geofence_verified' => true],
+        );
+        $second = $this->stateMachine->transition($second, TicketEvent::CheckIn, 'patient');
+        $second = $this->stateMachine->transition($second, TicketEvent::CallToRoom, 'staff', room: $room);
+
+        $this->assertSame(TicketState::Engaged, $second->refresh()->state);
+        $this->assertSame($room->id, $second->room_id);
+    }
+
     public function test_terminal_states_are_immutable(): void
     {
         $ticket = $this->stateMachine->issueTicket(

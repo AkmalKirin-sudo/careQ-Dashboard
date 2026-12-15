@@ -3,10 +3,12 @@
 namespace Database\Seeders;
 
 use App\Enums\TicketEvent;
+use App\Enums\TicketState;
 use App\Enums\UserRole;
 use App\Models\Clinic;
 use App\Models\ConsultationRoom;
 use App\Models\Patient;
+use App\Models\QueueTicket;
 use App\Models\User;
 use App\Services\GeofenceService;
 use App\Services\QueueStateMachineService;
@@ -164,7 +166,16 @@ class ClinicDemoSeeder extends Seeder
                 }
 
                 if (isset($entry['engaged']) || isset($entry['consult'])) {
-                    $room = $rooms->random();
+                    // Occupancy rule: one consultation per room at a
+                    // time — pick a room that is not already holding
+                    // an unfinished consultation.
+                    $occupiedRoomIds = QueueTicket::query()
+                        ->where('clinic_id', $clinic->id)
+                        ->whereDate('queue_date', $base->toDateString())
+                        ->where('state', TicketState::Engaged)
+                        ->pluck('room_id');
+
+                    $room = $rooms->reject(fn (ConsultationRoom $r) => $occupiedRoomIds->contains($r->id))->random();
                     $engagedAt = $checkedInAt->copy()->addMinutes($entry['wait']);
 
                     $this->stateMachine->transition(
