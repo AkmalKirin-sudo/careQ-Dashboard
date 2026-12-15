@@ -14,11 +14,11 @@ import QRCode from 'qrcode';
 const METERS_PER_DEGREE_LATITUDE = 111320;
 
 const STATE_META = {
-    scheduled: { label: 'Scheduled (Off-Site Waiting)', dot: 'bg-blue-400' },
-    waiting: { label: 'On-Site Ready', dot: 'bg-amber-400' },
-    engaged: { label: 'Engaged', dot: 'bg-violet-400' },
-    completed: { label: 'Completed', dot: 'bg-emerald-400' },
-    missed: { label: 'Missed', dot: 'bg-rose-400' },
+    scheduled: { label: 'Scheduled (Off-Site Waiting)', dot: 'bg-[#4A9EE5]', pill: 'bg-[#E8F4FD] text-[#1D6FA5]' },
+    waiting: { label: 'On-Site Ready', dot: 'bg-[#2AB3A6]', pill: 'bg-[#E3F8F2] text-[#0F766E]' },
+    engaged: { label: 'In Consultation', dot: 'bg-[#34D399]', pill: 'bg-[#18212D] text-white' },
+    completed: { label: 'Completed', dot: 'bg-[#94A3B8]', pill: 'bg-[#F1F5F9] text-[#475569]' },
+    missed: { label: 'Missed', dot: 'bg-[#F87171]', pill: 'bg-[#FDECEB] text-[#B91C1C]' },
 };
 
 let wsConnected = false;
@@ -270,19 +270,55 @@ if (drawPage) {
         document.getElementById('lq-count-engaged').textContent = data.counts.engaged;
         document.getElementById('lq-count-scheduled').textContent = data.counts.scheduled;
 
+        // Clinic Busyness card (DESIGN.md §9.1): Smooth / Moderate / Busy.
+        const waiting = Number(data.counts.waiting ?? 0);
+        const level = waiting <= 7 ? 'smooth' : (waiting <= 15 ? 'moderate' : 'busy');
+        const levels = {
+            smooth: { label: 'Smooth', cls: 'bg-[#E3F8F2] text-[#0F766E]', dot: 'bg-[#2AB3A6]' },
+            moderate: { label: 'Moderate', cls: 'bg-[#FEF3C7] text-[#92400E]', dot: 'bg-[#F7C948]' },
+            busy: { label: 'Busy', cls: 'bg-[#FDECEB] text-[#B91C1C]', dot: 'bg-[#F87171]' },
+        };
+        const meta = levels[level];
+
+        const busyPill = document.getElementById('busy-level');
+        const busyDot = document.getElementById('busy-dot');
+        const busyLabel = document.getElementById('busy-label');
+        const busyWaiting = document.getElementById('busy-waiting');
+        const busyServing = document.getElementById('busy-serving');
+
+        if (busyPill && meta) {
+            busyPill.className = `inline-flex h-7 items-center gap-1.5 rounded-full px-3 text-xs font-bold ${meta.cls}`;
+        }
+
+        if (busyDot && meta) {
+            busyDot.className = `h-2 w-2 rounded-full ${meta.dot}`;
+        }
+
+        if (busyLabel) {
+            busyLabel.textContent = meta.label;
+        }
+
+        if (busyWaiting) {
+            busyWaiting.textContent = waiting;
+        }
+
+        if (busyServing) {
+            busyServing.textContent = data.serving?.[0]?.ticket_number ?? '—';
+        }
+
         const serving = document.getElementById('lq-serving');
         serving.innerHTML = data.serving.length
             ? data.serving.map((item) => `
-                <div class="flex items-center justify-between rounded-lg bg-white/10 px-3 py-2">
-                    <span class="font-bold tabular-nums">${escapeHtml(item.ticket_number)}</span>
-                    <span class="text-xs text-careq-100/80">${escapeHtml(item.room_number ?? '—')}</span>
+                <div class="flex items-center justify-between rounded-[14px] bg-[var(--surface-subtle)] px-3 py-2">
+                    <span class="font-bold tabular-nums text-[var(--ink-900)]">${escapeHtml(item.ticket_number)}</span>
+                    <span class="text-xs text-[var(--ink-500)]">${escapeHtml(item.room_number ?? '—')}</span>
                 </div>`).join('')
-            : '<div class="text-careq-100/60 text-xs py-1">Nobody is in a consultation room right now.</div>';
+            : '<div class="text-[var(--ink-500)] text-xs py-1">Nobody is in a consultation room right now.</div>';
 
         const nextUp = document.getElementById('lq-next-up');
         nextUp.innerHTML = data.next_up.length
-            ? data.next_up.map((item) => `<span class="inline-block rounded-full bg-white/10 px-3 py-1 me-1.5 mb-1 text-xs font-semibold tabular-nums">${escapeHtml(item.ticket_number)}</span>`).join('')
-            : '<span class="text-careq-100/60 text-xs">Queue is empty — draw a ticket to be first!</span>';
+            ? data.next_up.map((item) => `<span class="inline-block rounded-full bg-[var(--surface-subtle)] px-3 py-1.5 me-1.5 mb-1 text-xs font-semibold tabular-nums text-[var(--ink-900)]">${escapeHtml(item.ticket_number)}</span>`).join('')
+            : '<span class="text-[var(--ink-500)] text-xs">Queue is empty — draw a ticket to be first!</span>';
     };
 
     const loadLiveQueue = async (clinicId) => {
@@ -375,6 +411,7 @@ if (ticketPage) {
 
         if (meta && badge) {
             badge.textContent = meta.label;
+            badge.className = `text-sm font-bold rounded-full px-3 py-1 ${meta.pill ?? ''}`;
         }
 
         if (meta && dot) {
@@ -395,15 +432,15 @@ if (ticketPage) {
         const inner = document.getElementById('chip-inner');
 
         if (outer) {
-            outer.className = `rounded-xl px-3 py-3 text-center text-xs font-semibold ${
-                flags.outer ? 'bg-careq-100 text-careq-900' : 'bg-rose-50 text-rose-400'
+            outer.className = `rounded-[16px] px-3 py-3 text-center text-xs font-semibold ${
+                flags.outer ? 'bg-[#E8F4FD] text-[#1D6FA5]' : 'bg-[#FDECEB] text-[#B91C1C]'
             }`;
             outer.textContent = flags.outer ? '5 km Remote Zone ✓' : '5 km Remote Zone — Out of range';
         }
 
         if (inner) {
-            inner.className = `rounded-xl px-3 py-3 text-center text-xs font-semibold ${
-                flags.inner ? 'bg-careq-100 text-careq-900' : 'bg-amber-50 text-amber-600'
+            inner.className = `rounded-[16px] px-3 py-3 text-center text-xs font-semibold ${
+                flags.inner ? 'bg-[#E3F8F2] text-[#0F766E]' : 'bg-[#FEF3C7] text-[#92400E]'
             }`;
             inner.textContent = flags.inner ? '100 m Check-In ✓ Verified' : '100 m Check-In — Pending';
         }
@@ -425,6 +462,14 @@ if (ticketPage) {
 
     const applyStatus = (data) => {
         renderState(data.state);
+
+        // Full-card room-call transformation (DESIGN.md §9.3).
+        const roomEl = document.getElementById('your-turn-room');
+
+        if (roomEl) {
+            roomEl.textContent = data.room_number ? `PROCEED TO ${data.room_number.toUpperCase()}` : 'IT\u2019S YOUR TURN';
+        }
+
         renderGeofence({
             outer: data.outer_geofence_verified,
             inner: data.inner_geofence_verified,

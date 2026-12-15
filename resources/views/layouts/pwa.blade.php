@@ -23,20 +23,24 @@
 
         @vite(['resources/css/app.css', 'resources/js/app.js'])
     </head>
-    <body class="font-sans text-gray-900 antialiased bg-careq-50">
-        <div class="mx-auto max-w-md min-h-screen bg-white shadow-sm flex flex-col">
-            <header class="bg-careq-900 text-white px-5 py-4 flex items-center justify-between sticky top-0 z-20">
+    <body class="font-sans text-[var(--ink-900)] antialiased">
+        {{-- Single-column mobile shell over the ambient gradient (DESIGN.md §6.4).
+            No backdrop-blur on the PWA — solid frosted fallback for low-end devices. --}}
+        <div class="mx-auto max-w-md min-h-screen flex flex-col"
+             style="background: var(--surface-frosted-solid); padding-bottom: env(safe-area-inset-bottom);">
+            <header class="sticky top-0 z-20 flex h-14 items-center justify-between px-5"
+                    style="background: var(--surface-frosted-solid); border-bottom: 1px solid var(--border-hairline);">
                 <a href="{{ route('patient.queue') }}" class="flex items-baseline gap-0.5 select-none" aria-label="CareQ home">
-                    <span class="text-xl font-extrabold tracking-tight text-white">Care</span><span class="text-xl font-extrabold tracking-tight text-careq-200">Q</span>
+                    <span class="text-xl font-extrabold tracking-tight text-[var(--ink-900)]">Care</span><span class="text-xl font-extrabold tracking-tight text-[var(--teal-500)]">Q</span>
                 </a>
-                <span class="text-[11px] uppercase tracking-widest text-careq-200/80">{{ __('Patient Queue') }}</span>
+                <span class="text-[11px] font-semibold uppercase tracking-widest text-[var(--ink-500)]">{{ __('Patient Queue') }}</span>
             </header>
 
-            <main class="flex-1 px-5 py-6">
+            <main class="flex-1 px-4 py-5 sm:px-5">
                 @yield('content')
             </main>
 
-            <footer class="px-5 py-4 text-center text-xs text-gray-400">
+            <footer class="px-5 pb-4 pt-2 text-center text-xs text-[var(--ink-500)]">
                 © {{ now()->year }} CareQ · {{ __('Geofenced Clinic Queue System') }}
             </footer>
         </div>

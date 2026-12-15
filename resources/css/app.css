@@ -1,3 +1,165 @@
+@import './fonts.css';
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* ------------------------------------------------------------------ */
+/* CareQ Design System — tokens (DESIGN.md §15.1)                      */
+/* ------------------------------------------------------------------ */
+
+:root {
+    /* palette */
+    --teal-50: #E3F8F2;
+    --teal-300: #68C7B8;
+    --teal-400: #4FD1C5;
+    --teal-500: #2AB3A6;
+    --teal-700: #0F766E;
+    --sky-50: #E8F4FD;
+    --sky-400: #4A9EE5;
+    --sky-600: #2F78C4;
+    --sky-700: #1D6FA5;
+    --ink-900: #18212D;
+    --ink-800: #273447;
+    --slate-600: #475569;
+    --slate-500: #64748B;
+    --slate-400: #94A3B8;
+    --gray-100: #F1F5F9;
+    --surface-subtle: #F4F8F7;
+    --border-hairline: #E2ECEB;
+    --border-strong: #C9D8D6;
+
+    /* surfaces */
+    --bg-canvas: linear-gradient(145deg, #EEF2F5 0%, #DFF3EE 100%);
+    --surface-card: #FFFFFF;
+    --surface-frosted: rgba(255, 255, 255, .78);
+    --surface-frosted-solid: rgba(255, 255, 255, .92);
+    --surface-obsidian: #18212D;
+
+    /* gradients */
+    --hero-from: #0D7F76;
+    --hero-to: #2F78C4;
+    --gradient-hero: linear-gradient(135deg, var(--hero-from), var(--hero-to));
+    --gradient-bright: linear-gradient(135deg, #4FD1C5 0%, #4A9EE5 100%);
+
+    /* accents */
+    --amber-400: #F7C948;
+    --amber-100: #FEF3C7;
+    --amber-800: #92400E;
+    --coral-400: #F49D6E;
+    --walkin-bg: #EEF2FF;
+    --walkin-text: #4338CA;
+    --danger-bg: #FDECEB;
+    --danger-text: #B91C1C;
+
+    /* elevation, radius, motion */
+    --shadow-xs: 0 1px 2px rgba(24, 33, 45, .05);
+    --shadow-card: 0 8px 24px rgba(24, 33, 45, .04);
+    --shadow-float: 0 16px 40px rgba(24, 33, 45, .10);
+    --shadow-hero: 0 12px 28px rgba(47, 120, 196, .24);
+    --ring-focus: 0 0 0 2px #fff, 0 0 0 4px #0F766E;
+    --radius-sm: 12px;
+    --radius-md: 16px;
+    --radius-lg: 20px;
+    --radius-xl: 24px;
+    --radius-2xl: 32px;
+    --dur-fast: 120ms;
+    --dur-base: 200ms;
+    --dur-slow: 300ms;
+    --ease-out: cubic-bezier(.2, .8, .2, 1);
+}
+
+.num {
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1;
+}
+
+body {
+    font-family: "Plus Jakarta Sans", Inter, system-ui, sans-serif;
+    color: var(--ink-900);
+    background: var(--bg-canvas);
+    background-attachment: fixed;
+}
+
+:focus-visible {
+    outline: none;
+    box-shadow: var(--ring-focus);
+}
+
+/* Frosted fallback for browsers without backdrop-filter (DESIGN.md §15.1) */
+@supports not (backdrop-filter: blur(1px)) {
+    .frosted {
+        background: var(--surface-frosted-solid);
+    }
+}
+
+/* ------------------------------------------------------------------ */
+/* Motion (DESIGN.md §10)                                              */
+/* ------------------------------------------------------------------ */
+
+/* Live ticket enter: 300ms fade + 8px slide, then mint pulse fade */
+@keyframes careq-row-enter {
+    from {
+        opacity: 0;
+        transform: translateY(8px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes careq-row-pulse {
+    0% {
+        background-color: var(--teal-50);
+    }
+    100% {
+        background-color: transparent;
+    }
+}
+
+.row-enter {
+    animation: careq-row-enter 300ms var(--ease-out), careq-row-pulse 1.2s var(--ease-out) 300ms;
+}
+
+/* Room-call pulsing ring (PWA Engaged, DESIGN.md §10) */
+@keyframes careq-ring-pulse {
+    0% {
+        box-shadow: 0 0 0 0 rgba(5, 150, 105, .45);
+    }
+    70% {
+        box-shadow: 0 0 0 18px rgba(5, 150, 105, 0);
+    }
+    100% {
+        box-shadow: 0 0 0 0 rgba(5, 150, 105, 0);
+    }
+}
+
+.ring-pulse {
+    animation: careq-ring-pulse 1.6s ease-out infinite;
+}
+
+/* Skeleton shimmer (DESIGN.md §7.16) */
+@keyframes careq-shimmer {
+    0% {
+        background-position: -200% 0;
+    }
+    100% {
+        background-position: 200% 0;
+    }
+}
+
+.skeleton {
+    background: linear-gradient(90deg, #EAF0EF 25%, #F7FAF9 50%, #EAF0EF 75%);
+    background-size: 200% 100%;
+    animation: careq-shimmer 1.4s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: .01ms !important;
+        transition-duration: .01ms !important;
+    }
+}

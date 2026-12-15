@@ -259,7 +259,7 @@ class PatientPwaTest extends TestCase
         $response->assertSee($ticket->ticket_number);
         $response->assertSee($this->clinic->name);
         $response->assertSee('Back to queue');
-        $response->assertSee('animate-pulse');
+        $response->assertSee('skeleton');
     }
 
     public function test_manifest_references_png_icons_for_ios_and_launcher_support(): void

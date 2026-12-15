@@ -1,19 +1,20 @@
 import Chart from 'chart.js/auto';
 
+/* FSM state tokens (DESIGN.md §3.3): colour + icon + label, never colour alone */
 const STATE_COLORS = {
-    scheduled: '#3b82f6',
-    waiting: '#f59e0b',
-    engaged: '#8b5cf6',
-    completed: '#10b981',
-    missed: '#f43f5e',
+    scheduled: '#4A9EE5',
+    waiting: '#2AB3A6',
+    engaged: '#34D399',
+    completed: '#94A3B8',
+    missed: '#F87171',
 };
 
-const STATE_LABELS = {
-    scheduled: 'Scheduled',
-    waiting: 'Waiting',
-    engaged: 'Engaged',
-    completed: 'Completed',
-    missed: 'Missed',
+const STATE_META = {
+    scheduled: { label: 'Off-Site', bg: '#E8F4FD', fg: '#1D6FA5', icon: 'M12 21s-7-5.1-7-11a7 7 0 1114 0c0 5.9-7 11-7 11z M12 12.5a2.5 2.5 0 100-5 2.5 2.5 0 000 5z' },
+    waiting: { label: 'On-Site Ready', bg: '#E3F8F2', fg: '#0F766E', icon: 'M12 6v6l4 2 M21 12a9 9 0 11-18 0 9 9 0 0118 0z' },
+    engaged: { label: 'In Consultation', bg: '#18212D', fg: '#FFFFFF', icon: 'M4.8 2.3A.3.3 0 105 2H4a2 2 0 00-2 2v5a6 6 0 006 6 6 6 0 006-6V4a2 2 0 00-2-2h-1a.2.2 0 10.3.3 M8 15a1 1 0 100 5 1 1 0 000-5 M13 16a1 1 0 100 5 1 1 0 000-5 M22 10h-4 M20 12v-2' },
+    completed: { label: 'Completed', bg: '#F1F5F9', fg: '#475569', icon: 'M9 12l2 2 4-4 M12 21a9 9 0 100-18 9 9 0 000 18z' },
+    missed: { label: 'Missed', bg: '#FDECEB', fg: '#B91C1C', icon: 'M15 18a6 6 0 00-12 0 M9.5 8.5l-2-2 M15 9a6 6 0 00-6 6 M17 3l4 4 M3 21l2-14 14-2' },
 };
 
 const root = document.querySelector('[data-clinic]');
@@ -72,11 +73,6 @@ const METERS_PER_DEGREE_LATITUDE = 111320;
 
 /**
  * Returns simulated patient coordinates the given distance
- * (meters) north of the clinic, mirroring the backend's
- * GeofenceService::coordinatesOffsetFrom().
- */
-/**
- * Returns simulated patient coordinates the given distance
  * (meters) due north of the clinic, mirroring the backend's
  * GeofenceService::coordinatesOffsetFrom().
  */
@@ -98,7 +94,7 @@ const touchLastUpdated = () => {
 /* ------------------------------------------------------------------ */
 
 function renderKpis() {
-    for (const stateKey of Object.keys(STATE_LABELS)) {
+    for (const stateKey of Object.keys(STATE_META)) {
         const el = document.querySelector(`[data-counter="${stateKey}"]`);
         if (el) {
             el.textContent = state.summary[stateKey] ?? 0;
@@ -111,24 +107,154 @@ function renderKpis() {
     }
 
     const meanWait = state.analytics.mean_wait_minutes;
-    const meanWaitEl = document.querySelector('[data-counter="mean_wait"]');
-    if (meanWaitEl) {
+    document.querySelectorAll('[data-counter="mean_wait"]').forEach((meanWaitEl) => {
         meanWaitEl.textContent = meanWait !== null ? `${meanWait} min` : '—';
-
-        const overTarget = meanWait !== null && meanWait > config.mohTarget;
-
-        meanWaitEl.classList.toggle('text-rose-600', overTarget);
-        meanWaitEl.classList.toggle('text-careq-900', !overTarget);
-    }
+    });
 
     const noShowEl = document.querySelector('[data-counter="no_show_ratio"]');
     if (noShowEl) {
         noShowEl.textContent = `${Math.round((state.analytics.no_show_ratio ?? 0) * 100)}%`;
     }
+
+    renderHero();
+    renderTiles();
+    renderRoomStatus();
+    renderCompositionLegend();
 }
 
+/* Hero card: latest engaged ticket + room + minutes in consultation */
+function renderHero() {
+    const ticketEl = document.getElementById('hero-ticket');
+    const subEl = document.getElementById('hero-sub');
+    const waitingEl = document.getElementById('hero-waiting');
+    const avgEl = document.getElementById('hero-avg');
+    const servedEl = document.getElementById('hero-served');
+
+    const serving = [...state.tickets]
+        .filter((ticket) => ticket.state === 'engaged' && ticket.engaged_at)
+        .sort((a, b) => new Date(b.engaged_at) - new Date(a.engaged_at))[0];
+
+    if (ticketEl) {
+        ticketEl.textContent = serving ? serving.ticket_number : '—';
+    }
+
+    if (subEl) {
+        if (serving) {
+            const minutes = Math.max(1, Math.round((Date.now() - new Date(serving.engaged_at).getTime()) / 60000));
+
+            subEl.textContent = `${serving.room_number ?? '—'} · ${minutes} min in consultation · ${serving.patient_name ?? ''}`;
+        } else {
+            subEl.textContent = 'No patient currently in consultation';
+        }
+    }
+
+    if (waitingEl) {
+        waitingEl.textContent = state.summary.waiting ?? 0;
+    }
+
+    if (avgEl) {
+        avgEl.textContent = state.analytics.mean_wait_minutes !== null
+            ? `${state.analytics.mean_wait_minutes}`
+            : '—';
+    }
+
+    if (servedEl) {
+        servedEl.textContent = (state.summary.completed ?? 0) + (state.summary.engaged ?? 0);
+    }
+}
+
+/* Insight tiles (DESIGN.md §7.11) */
+function renderTiles() {
+    const engaged = document.getElementById('tile-engaged');
+    const waiting = document.getElementById('tile-waiting');
+    const missed = document.getElementById('tile-missed');
+
+    if (engaged) {
+        engaged.textContent = state.summary.engaged ?? 0;
+    }
+
+    if (waiting) {
+        waiting.textContent = state.summary.waiting ?? 0;
+    }
+
+    if (missed) {
+        missed.textContent = state.summary.missed ?? 0;
+    }
+}
+
+/* Consultation room status pills (DESIGN.md §7.12) */
+function renderRoomStatus() {
+    const container = document.getElementById('room-status');
+
+    if (!container) {
+        return;
+    }
+
+    const engagedByRoom = {};
+    for (const ticket of state.tickets) {
+        if (ticket.state === 'engaged' && ticket.room_number) {
+            engagedByRoom[ticket.room_number] = ticket;
+        }
+    }
+
+    container.innerHTML = state.rooms.map((room) => {
+        const ticket = engagedByRoom[room.room_number];
+
+        if (ticket) {
+            const minutes = Math.max(1, Math.round((Date.now() - new Date(ticket.engaged_at).getTime()) / 60000));
+
+            return `
+                <div class="flex items-center justify-between rounded-[14px] bg-[var(--surface-obsidian)] px-3.5 py-2.5">
+                    <span class="flex items-center gap-2 text-sm font-semibold text-white">
+                        <span class="h-2 w-2 rounded-full" style="background:#34D399;"></span>
+                        ${escapeHtml(room.room_number)}
+                    </span>
+                    <span class="text-xs text-white/85 tabular-nums">${escapeHtml(ticket.ticket_number)} · ${minutes} min</span>
+                </div>
+            `;
+        }
+
+        return `
+            <div class="flex items-center justify-between rounded-[14px] bg-[var(--teal-50)] px-3.5 py-2.5">
+                <span class="flex items-center gap-2 text-sm font-semibold text-[var(--teal-700)]">
+                    <span class="h-2 w-2 rounded-full bg-[var(--teal-500)]"></span>
+                    ${escapeHtml(room.room_number)}
+                </span>
+                <span class="text-xs text-[var(--teal-700)]">Free</span>
+            </div>
+        `;
+    }).join('');
+}
+
+/* Pill legend with counts for the composition doughnut (DESIGN.md §8) */
+function renderCompositionLegend() {
+    const legend = document.getElementById('composition-legend');
+    const total = document.getElementById('composition-total');
+
+    if (total) {
+        total.textContent = Object.keys(STATE_META).reduce(
+            (sum, stateKey) => sum + (state.summary[stateKey] ?? 0),
+            0,
+        );
+    }
+
+    if (!legend) {
+        return;
+    }
+
+    legend.innerHTML = Object.entries(STATE_META).map(([stateKey, meta]) => `
+        <span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold" style="background:${meta.bg};color:${meta.fg};">
+            <span class="h-1.5 w-1.5 rounded-full" style="background:${STATE_COLORS[stateKey]};"></span>
+            ${meta.label}
+            <span class="tabular-nums opacity-80">${state.summary[stateKey] ?? 0}</span>
+        </span>
+    `).join('');
+}
+
+const knownTicketIds = new Set();
+
 function renderTickets() {
-    for (const stateKey of Object.keys(STATE_LABELS)) {
+    for (const stateKey of Object.keys(STATE_META)) {
         const tbody = document.querySelector(`[data-ticket-table="${stateKey}"]`);
         const emptyNote = document.querySelector(`[data-empty-note="${stateKey}"]`);
         if (!tbody) {
@@ -139,6 +265,17 @@ function renderTickets() {
         const tickets = state.tickets.filter((ticket) => ticket.state === stateKey && matchesSearch(ticket, query));
 
         tbody.innerHTML = tickets.map((ticket) => renderRow(ticket)).join('');
+
+        // Gentle enter animation for tickets we have not seen before
+        // (DESIGN.md §10): 300ms fade + slide, then a mint pulse.
+        tbody.querySelectorAll('[data-ticket-row]').forEach((row) => {
+            const id = row.dataset.ticketRow;
+
+            if (!knownTicketIds.has(id)) {
+                knownTicketIds.add(id);
+                row.classList.add('row-enter');
+            }
+        });
 
         if (emptyNote) {
             const hasTicketsInState = state.tickets.some((ticket) => ticket.state === stateKey);
@@ -178,53 +315,75 @@ function bindSearchInputs() {
 
         // Walk-in tickets were attested physically at the counter — their
         // GPS verification flags are honestly false, so show the counter
-        // badge instead of geofence chips.
+        // chip instead of geofence chips (DESIGN.md §3.5).
         const geofence = ticket.source === 'walk_in'
-            ? '<span class="inline-flex items-center rounded-full bg-careq-200 px-2 py-0.5 text-[11px] font-bold text-careq-900">Walk-in (Counter)</span>'
+            ? chip('#EEF2FF', '#4338CA', 'M5 20v-9a3 3 0 013-3h8a3 3 0 013 3v9 M3 20h18 M9 7a3 3 0 106 0 3 3 0 10-6 0', 'Walk-in')
             : [
                 ticket.outer_geofence_verified
-                    ? '<span class="inline-flex items-center rounded-full bg-careq-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">5 km</span>'
+                    ? chip('#E8F4FD', '#1D6FA5', 'M12 21s-7-5.1-7-11a7 7 0 1114 0c0 5.9-7 11-7 11z M12 12.5a2.5 2.5 0 100-5 2.5 2.5 0 000 5z', '5 km ✓')
                     : '',
                 ticket.inner_geofence_verified
-                    ? '<span class="inline-flex items-center rounded-full bg-careq-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">100 m</span>'
+                    ? chip('#E3F8F2', '#0F766E', 'M3 11l9-8 9 8 M5 9v11h14V9', '100 m ✓')
                     : '',
-            ].filter(Boolean).join(' ') || '<span class="text-xs text-gray-400">—</span>';
+            ].filter(Boolean).join(' ') || '<span class="text-xs text-[var(--slate-400)]">—</span>';
 
-    return `
-        <tr data-ticket-row="${ticket.id}" class="text-gray-800 transition hover:bg-gray-50/80">
-            <td class="py-3.5 pr-4 pl-1">
-                <span class="font-semibold tabular-nums text-careq-900">${escapeHtml(ticket.ticket_number)}</span>
-            </td>
-            <td class="py-3.5 pr-4">
-                <span class="flex items-center gap-3">
-                    <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[11px] font-bold text-white"
-                          style="background-color: ${STATE_COLORS[ticket.state] ?? '#94a3b8'}">
-                        ${escapeHtml(initials(ticket.patient_name))}
-                    </span>
-                    <span class="truncate max-w-[16ch] font-medium text-gray-700">${escapeHtml(ticket.patient_name)}</span>
-                </span>
-            </td>
-            <td class="py-3.5 pr-4 tabular-nums text-gray-500">${time}</td>
-            <td class="py-3.5 pr-4">${geofence}</td>
-            <td class="py-3.5 pr-4">
-                ${ticket.room_number
-                    ? `<span class="inline-flex items-center rounded-full bg-careq-200 px-2.5 py-0.5 text-[11px] font-semibold text-careq-900">${escapeHtml(ticket.room_number)}</span>`
-                    : '<span class="text-xs text-gray-400">—</span>'}
-            </td>
-            <td class="py-3.5 pr-1">
-                <div class="flex flex-wrap items-center justify-end gap-2">${renderActions(ticket)}</div>
-            </td>
-        </tr>
+        const meta = STATE_META[ticket.state];
+        const statePill = meta
+            ? `<span class="inline-flex h-6 items-center gap-1 rounded-full px-2.5 text-[11px] font-semibold" style="background:${meta.bg};color:${meta.fg};">
+                   <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="${meta.icon}"/></svg>
+                   ${escapeHtml(meta.label)}
+               </span>`
+            : '';
+
+        return `
+            <tr data-ticket-row="${ticket.id}" class="ticket-row">
+                <td class="py-1.5 pr-4 pl-1">
+                    <div class="flex items-center gap-3 rounded-[16px] border border-[var(--border-hairline)] bg-white hover:shadow-card transition px-4 h-[72px]" style="border-left: 4px solid ${STATE_COLORS[ticket.state] ?? '#94A3B8'};">
+                        <span class="text-xl font-bold tabular-nums text-[var(--ink-900)] w-[64px] shrink-0">${escapeHtml(ticket.ticket_number)}</span>
+                        <span class="flex items-center gap-3 min-w-0">
+                            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[12px] font-bold text-[var(--ink-900)]"
+                                  style="background:${meta?.bg ?? '#F4F8F7'};">
+                                ${escapeHtml(initials(ticket.patient_name))}
+                            </span>
+                            <span class="truncate max-w-[16ch] font-medium text-[var(--ink-900)]">${escapeHtml(ticket.patient_name)}</span>
+                        </span>
+                        <span class="hidden lg:flex items-center gap-2 flex-1">${geofence} ${statePill}</span>
+                        <span class="ml-auto shrink-0 tabular-nums text-sm text-[var(--ink-500)]">${time}</span>
+                        <span class="hidden sm:inline-flex shrink-0">
+                            ${ticket.room_number
+                                ? `<span class="inline-flex items-center rounded-full bg-[var(--surface-obsidian)] px-2.5 py-0.5 text-[11px] font-semibold text-white">${escapeHtml(ticket.room_number)}</span>`
+                                : '<span class="text-xs text-[var(--slate-400)]">—</span>'}
+                        </span>
+                        <span class="shrink-0">
+                            <div class="flex flex-wrap items-center justify-end gap-2">${renderActions(ticket)}</div>
+                        </span>
+                    </div>
+                </td>
+            </tr>
+        `;
+    };
+
+    /**
+     * Chip recipe (DESIGN.md §7.8): pastel bg + icon + label.
+     */
+    const chip = (bg, fg, iconPath, label) => `
+        <span class="inline-flex h-6 items-center gap-1 rounded-full px-2.5 text-xs font-semibold" style="background:${bg};color:${fg};">
+            <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="${iconPath}"/></svg>
+            ${label}
+        </span>
     `;
-}
 
-const BUTTON_BASE = 'inline-flex items-center justify-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 transition disabled:opacity-50 disabled:cursor-not-allowed';
+const BUTTON_BASE = 'inline-flex items-center justify-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 transition disabled:opacity-50 disabled:cursor-not-allowed';
+const BUTTON_PRIMARY = `${BUTTON_BASE} bg-[var(--ink-900)] text-white hover:bg-[var(--ink-800)]`;
+const BUTTON_SOFT = `${BUTTON_BASE} bg-[var(--surface-subtle)] text-[var(--ink-900)] font-medium hover:bg-[#E6F1EE]`;
+const BUTTON_ROSE = `${BUTTON_BASE} bg-[#FDECEB] text-[#B91C1C] hover:bg-[#FAD5D3]`;
+const SELECT_BASE = 'rounded-full border border-transparent bg-[var(--surface-subtle)] text-xs font-medium text-[var(--ink-900)] focus:border-[var(--border-strong)] focus:outline-none h-8 px-3';
 
 function renderActions(ticket) {
     const voidButton = config.userRole === 'admin'
         ? `
             <button data-action="void" data-id="${ticket.id}"
-                class="${BUTTON_BASE} border border-rose-200 text-rose-600 hover:bg-rose-50 focus-visible:ring-rose-400">
+                class="${BUTTON_ROSE} border border-[#F87171]/30">
                 Void
             </button>
         `
@@ -235,18 +394,18 @@ function renderActions(ticket) {
             return `
                 <span class="inline-flex items-center gap-1.5">
                     <select data-distance-for="${ticket.id}" aria-label="Simulated distance from clinic"
-                        class="rounded-full border-careq-200 bg-careq-100 text-xs font-medium text-careq-900 focus:border-careq-400 focus-visible:ring-2 focus-visible:ring-careq-400/50">
+                        class="${SELECT_BASE}">
                         <option value="50" class="bg-white">50 m (inside)</option>
                         <option value="300" class="bg-white">300 m (near)</option>
                         <option value="6000" class="bg-white">6 km (far)</option>
                     </select>
                     <button data-action="check-in" data-id="${ticket.id}"
-                        class="${BUTTON_BASE} bg-careq-200 text-careq-900 hover:bg-careq-300 focus-visible:ring-careq-400">
+                        class="${BUTTON_SOFT}">
                         Check In
                     </button>
                 </span>
                 <button data-action="timeout" data-id="${ticket.id}"
-                    class="${BUTTON_BASE} bg-rose-600 text-white hover:bg-rose-500 focus-visible:ring-rose-400 shadow-sm shadow-rose-600/25">
+                    class="${BUTTON_ROSE}">
                     Mark Timeout
                 </button>
                 ${voidButton}
@@ -255,16 +414,16 @@ function renderActions(ticket) {
             return `
                 <span class="inline-flex items-center gap-1.5">
                     <select data-room-for="${ticket.id}" aria-label="Room"
-                        class="rounded-full border-careq-200 bg-careq-100 text-xs font-medium text-careq-900 focus:border-careq-400 focus-visible:ring-2 focus-visible:ring-careq-400/50">
+                        class="${SELECT_BASE}">
                         ${state.rooms.map((room) => `<option value="${room.id}" class="bg-white">${escapeHtml(room.room_number)}</option>`).join('')}
                     </select>
                     <button data-action="call" data-id="${ticket.id}"
-                        class="${BUTTON_BASE} bg-careq-900 text-white hover:bg-careq-700 focus-visible:ring-careq-500 shadow-sm shadow-careq-900/25">
+                        class="${BUTTON_PRIMARY}">
                         Call to Room
                     </button>
                 </span>
                 <button data-action="no-show" data-id="${ticket.id}"
-                    class="${BUTTON_BASE} bg-rose-600 text-white hover:bg-rose-500 focus-visible:ring-rose-400 shadow-sm shadow-rose-600/25">
+                    class="${BUTTON_ROSE}">
                     Mark No-Show
                 </button>
                 ${voidButton}
@@ -272,28 +431,33 @@ function renderActions(ticket) {
         case 'engaged':
             return `
                 <button data-action="finish" data-id="${ticket.id}"
-                    class="${BUTTON_BASE} bg-careq-900 text-white hover:bg-careq-700 focus-visible:ring-careq-500 shadow-sm shadow-careq-900/25">
+                    class="${BUTTON_PRIMARY}">
                     Finish Session
                 </button>
                 ${voidButton}
             `;
         default:
-            return `${voidButton}<span class="text-xs text-gray-400">Immutable</span>`;
+            return `${voidButton}<span class="text-xs text-[var(--slate-400)]">Immutable</span>`;
     }
 }
 
 /* ------------------------------------------------------------------ */
-/* Charts                                                              */
+/* Charts (DESIGN.md §8 + §15.3)                                       */
 /* ------------------------------------------------------------------ */
 
-const isDark = document.documentElement.classList.contains('dark');
-Chart.defaults.font.family = 'Figtree, ui-sans-serif, system-ui, sans-serif';
-Chart.defaults.font.size = 11;
-Chart.defaults.color = isDark ? '#9ca3af' : '#6b7280';
-
-const gridColor = isDark ? 'rgba(75, 85, 99, 0.25)' : 'rgba(107, 114, 128, 0.12)';
+Chart.defaults.font.family = '"Plus Jakarta Sans", Inter, system-ui, sans-serif';
+Chart.defaults.font.size = 12;
+Chart.defaults.color = '#475569';
+Chart.defaults.borderColor = '#E2ECEB';
+Chart.defaults.animation.duration = 300;
+Chart.defaults.plugins.legend.display = false;
+Chart.defaults.plugins.tooltip.backgroundColor = '#18212D';
+Chart.defaults.plugins.tooltip.cornerRadius = 12;
+Chart.defaults.plugins.tooltip.padding = 10;
 
 const hourlyLabels = Object.keys(state.analytics.hourly ?? {}).map((hour) => `${String(hour).padStart(2, '0')}:00`);
+const hourlyEntries = Object.values(state.analytics.hourly ?? {});
+const peakArrivals = Math.max(1, ...hourlyEntries.map((entry) => entry.arrivals ?? 0));
 
 const arrivalsChart = new Chart(document.getElementById('arrivals-chart'), {
     type: 'bar',
@@ -301,10 +465,12 @@ const arrivalsChart = new Chart(document.getElementById('arrivals-chart'), {
         labels: hourlyLabels,
         datasets: [{
             label: 'Patient arrivals',
-            data: Object.values(state.analytics.hourly ?? {}).map((entry) => entry.arrivals),
-            backgroundColor: '#98ded9',
-            hoverBackgroundColor: '#5fb3ac',
-            borderRadius: 7,
+            data: hourlyEntries.map((entry) => entry.arrivals),
+            // Normal hours teal, peak hours coral (DESIGN.md §8)
+            backgroundColor: hourlyEntries.map((entry) => ((entry.arrivals ?? 0) >= peakArrivals && peakArrivals > 0 ? '#F49D6E' : '#68C7B8')),
+            hoverBackgroundColor: hourlyEntries.map((entry) => ((entry.arrivals ?? 0) >= peakArrivals && peakArrivals > 0 ? '#F49D6E' : '#2AB3A6')),
+            borderRadius: 12,
+            borderSkipped: false,
             maxBarThickness: 34,
         }],
     },
@@ -314,25 +480,22 @@ const arrivalsChart = new Chart(document.getElementById('arrivals-chart'), {
 const compositionChart = new Chart(document.getElementById('composition-chart'), {
     type: 'doughnut',
     data: {
-        labels: Object.values(STATE_LABELS),
+        labels: Object.values(STATE_META).map((meta) => meta.label),
         datasets: [{
-            data: Object.keys(STATE_LABELS).map((stateKey) => state.summary[stateKey] ?? 0),
+            data: Object.keys(STATE_META).map((stateKey) => state.summary[stateKey] ?? 0),
             backgroundColor: Object.values(STATE_COLORS),
             borderWidth: 3,
-            borderColor: isDark ? '#111827' : '#ffffff',
+            borderColor: '#ffffff',
             hoverOffset: 6,
+            borderRadius: 8,
+            spacing: 2,
         }],
     },
     options: {
         responsive: true,
         maintainAspectRatio: false,
-        cutout: '64%',
-        plugins: {
-            legend: {
-                position: 'bottom',
-                labels: { usePointStyle: true, pointStyle: 'circle', boxHeight: 7, padding: 14 },
-            },
-        },
+        cutout: '74%',
+        plugins: { legend: { display: false } },
     },
 });
 
@@ -343,19 +506,19 @@ const waitTimeChart = new Chart(document.getElementById('wait-time-chart'), {
         datasets: [
             {
                 label: 'Mean waiting time (min)',
-                data: Object.values(state.analytics.hourly ?? {}).map((entry) => entry.mean_wait),
-                borderColor: STATE_COLORS.waiting,
-                backgroundColor: 'rgba(245, 158, 11, 0.12)',
+                data: hourlyEntries.map((entry) => entry.mean_wait),
+                borderColor: '#2AB3A6',
+                backgroundColor: 'rgba(42, 179, 166, 0.14)',
                 fill: true,
-                tension: 0.35,
+                tension: 0.42,
                 spanGaps: true,
                 pointRadius: 3,
-                pointBackgroundColor: STATE_COLORS.waiting,
+                pointBackgroundColor: '#2AB3A6',
             },
             {
                 label: `MOH target (${config.mohTarget} min)`,
                 data: hourlyLabels.map(() => config.mohTarget),
-                borderColor: STATE_COLORS.missed,
+                borderColor: '#F49D6E',
                 borderDash: [6, 6],
                 pointRadius: 0,
             },
@@ -364,27 +527,122 @@ const waitTimeChart = new Chart(document.getElementById('wait-time-chart'), {
     options: chartOptions({ legend: true }),
 });
 
+/* Hero sparkline: white spline on the gradient card (DESIGN.md §7.4) */
+const heroSparkline = new Chart(document.getElementById('hero-sparkline'), {
+    type: 'line',
+    data: {
+        labels: hourlyLabels,
+        datasets: [{
+            data: hourlyEntries.map((entry) => entry.arrivals),
+            borderColor: 'rgba(255, 255, 255, 0.95)',
+            borderWidth: 2,
+            pointRadius: 0,
+            tension: 0.42,
+            fill: true,
+            backgroundColor: 'rgba(255, 255, 255, 0.15)',
+        }],
+    },
+    options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+            x: { display: false },
+            y: { display: false, beginAtZero: true },
+        },
+        plugins: {
+            legend: { display: false },
+            tooltip: {
+                callbacks: {
+                    title: (items) => items[0]?.label ?? '',
+                    label: (item) => `${item.raw} arrivals`,
+                },
+            },
+        },
+    },
+});
+
+/* MOH compliance ring: mean wait vs target utilisation (DESIGN.md §7.5) */
+const mohRing = new Chart(document.getElementById('moh-ring'), {
+    type: 'doughnut',
+    data: {
+        labels: ['Mean wait', 'Headroom'],
+        datasets: [{
+            data: [1, 1],
+            backgroundColor: ['#4FD1C5', '#E6F1EE'],
+            borderWidth: 0,
+            cutout: '74%',
+            borderRadius: 8,
+        }],
+    },
+    options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        rotation: -90,
+        circumference: 180,
+        plugins: { legend: { display: false }, tooltip: { enabled: false } },
+    },
+});
+
 function chartOptions({ legend = false } = {}) {
     return {
         responsive: true,
         maintainAspectRatio: false,
+        interaction: { intersect: false, mode: 'index' },
         scales: {
-            y: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: gridColor } },
-            x: { grid: { display: false } },
+            y: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: '#E2ECEB', borderDash: [4, 4] }, border: { display: false } },
+            x: { grid: { display: false }, border: { display: false } },
         },
-        plugins: { legend: { display: legend, labels: { usePointStyle: true, boxHeight: 7 } } },
+        plugins: {
+            legend: { display: legend, labels: { usePointStyle: true, pointStyle: 'circle', boxHeight: 7, padding: 14 } },
+            tooltip: { callbacks: { title: (items) => items[0]?.label ?? '' } },
+        },
     };
 }
 
 function updateCharts() {
-    arrivalsChart.data.datasets[0].data = Object.values(state.analytics.hourly ?? {}).map((entry) => entry.arrivals);
+    const entries = Object.values(state.analytics.hourly ?? {});
+
+    arrivalsChart.data.datasets[0].data = entries.map((entry) => entry.arrivals);
+    arrivalsChart.data.datasets[0].backgroundColor = entries.map((entry) => ((entry.arrivals ?? 0) >= peakArrivals && peakArrivals > 0 ? '#F49D6E' : '#68C7B8'));
     arrivalsChart.update();
 
-    compositionChart.data.datasets[0].data = Object.keys(STATE_LABELS).map((stateKey) => state.summary[stateKey] ?? 0);
+    compositionChart.data.datasets[0].data = Object.keys(STATE_META).map((stateKey) => state.summary[stateKey] ?? 0);
     compositionChart.update();
 
-    waitTimeChart.data.datasets[0].data = Object.values(state.analytics.hourly ?? {}).map((entry) => entry.mean_wait);
+    waitTimeChart.data.datasets[0].data = entries.map((entry) => entry.mean_wait);
     waitTimeChart.update();
+
+    heroSparkline.data.datasets[0].data = entries.map((entry) => entry.arrivals);
+    heroSparkline.update();
+
+    updateMohRing();
+}
+
+/* MOH ring reflects mean wait as a share of the target (honest with
+   existing analytics data — no fabricated compliance metric). */
+function updateMohRing() {
+    const meanWait = state.analytics.mean_wait_minutes;
+    const center = document.getElementById('moh-center');
+    const ratio = meanWait !== null ? Math.min(meanWait / config.mohTarget, 1) : 0;
+
+    mohRing.data.datasets[0].data = [ratio, 1 - ratio];
+    mohRing.update();
+
+    if (center) {
+        center.textContent = meanWait !== null ? meanWait : '—';
+    }
+
+    const stateEl = document.getElementById('moh-state');
+    const captions = { good: ['Good', '#E3F8F2', '#0F766E'], watch: ['Watch', '#FEF3C7', '#92400E'], act: ['Action needed', '#FDECEB', '#B91C1C'] };
+    const [label, bg, fg] = meanWait === null
+        ? captions.good
+        : (meanWait <= config.mohTarget * 0.5 ? captions.good : (meanWait <= config.mohTarget ? captions.watch : captions.act));
+
+    if (stateEl) {
+        stateEl.textContent = label;
+        stateEl.style.background = bg;
+        stateEl.style.color = fg;
+    }
 }
 
 /* ------------------------------------------------------------------ */

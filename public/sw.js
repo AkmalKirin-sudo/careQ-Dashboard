@@ -20,6 +20,12 @@ const PRECACHE_URLS = [
     '/icons/careq-icon-maskable-512.png',
     '/icons/apple-touch-icon.png',
     '/manifest.json',
+    // Self-hosted font (DESIGN.md §4): renders offline.
+    '/fonts/plus-jakarta-sans-latin-400-normal.woff2',
+    '/fonts/plus-jakarta-sans-latin-500-normal.woff2',
+    '/fonts/plus-jakarta-sans-latin-600-normal.woff2',
+    '/fonts/plus-jakarta-sans-latin-700-normal.woff2',
+    '/fonts/plus-jakarta-sans-latin-800-normal.woff2',
 ];
 
 self.addEventListener('install', (event) => {
