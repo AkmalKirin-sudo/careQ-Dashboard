@@ -194,7 +194,17 @@ class StaffDashboardTest extends TestCase
         );
 
         $ticket = $stateMachine->transition($ticket, TicketEvent::CheckIn, 'patient', at: $afternoon);
-        $room = ConsultationRoom::query()->firstOrFail();
+
+        // Pick a room the seeder has NOT left occupied.
+        $occupiedRoomIds = QueueTicket::query()
+            ->whereDate('queue_date', $afternoon->toDateString())
+            ->where('state', TicketState::Engaged)
+            ->pluck('room_id');
+
+        $room = ConsultationRoom::query()
+            ->whereNotIn('id', $occupiedRoomIds)
+            ->firstOrFail();
+
         $stateMachine->transition($ticket, TicketEvent::CallToRoom, 'staff', room: $room, at: $afternoon->copy()->addMinutes(10));
 
         $response = $this->actingAs($user)->getJson('/dashboard/data');
