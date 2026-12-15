@@ -173,6 +173,38 @@ class StaffDashboardTest extends TestCase
         $response->assertStatus(409);
     }
 
+    public function test_analytics_buckets_arrivals_by_malaysian_clinic_hour(): void
+    {
+        // The server runs UTC; analytics must bucket by the clinic's
+        // local hour (08:00–17:00 MYT) or every chart renders empty.
+        $this->seed(ClinicDemoSeeder::class);
+
+        $user = User::query()->where('email', 'staff@careq.test')->firstOrFail();
+
+        $afternoon = now()->timezone('Asia/Kuala_Lumpur')->startOfDay()->setTime(15, 0)->timezone('UTC');
+
+        $ticket = $this->stateMachine->issueTicket(
+            clinic: Clinic::query()->firstOrFail(),
+            patient: Patient::factory()->create(),
+            geofence: ['outer_geofence_verified' => true, 'inner_geofence_verified' => true],
+            at: $afternoon,
+        );
+
+        $ticket = $this->stateMachine->transition($ticket, TicketEvent::CheckIn, 'patient', at: $afternoon);
+        $room = ConsultationRoom::query()->firstOrFail();
+        $this->stateMachine->transition($ticket, TicketEvent::CallToRoom, 'staff', room: $room, at: $afternoon->copy()->addMinutes(10));
+
+        $response = $this->actingAs($user)->getJson('/dashboard/data');
+
+        $response->assertOk();
+
+        $hourly = collect($response->json('analytics.hourly'));
+
+        $this->assertSame(1, $hourly[15]['arrivals']);
+        $this->assertNotNull($hourly[15]['mean_wait']);
+        $this->assertSame(10.0, (float) $hourly[15]['mean_wait']);
+    }
+
     public function test_dashboard_data_includes_geofence_flags_and_timestamps_after_finish(): void
     {
         $this->seed(ClinicDemoSeeder::class);

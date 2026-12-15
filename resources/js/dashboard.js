@@ -359,7 +359,7 @@ function bindSearchInputs() {
                     </div>
                 </td>
                 <td class="py-1.5 pr-0">
-                    <div class="flex flex-wrap items-center gap-2 rounded-none border border-[var(--border-hairline)] border-l-0 bg-white hover:shadow-card transition px-3 h-[72px]">
+                    <div class="flex flex-nowrap items-center gap-2 rounded-none border border-[var(--border-hairline)] border-l-0 bg-white hover:shadow-card transition px-3 h-[72px] overflow-hidden">
                         <span class="whitespace-nowrap">${geofence}</span>
                         ${statePill}
                     </div>
@@ -373,7 +373,7 @@ function bindSearchInputs() {
                 </td>
                 <td class="py-1.5 pr-1">
                     <div class="flex items-center justify-end rounded-r-[16px] border border-[var(--border-hairline)] border-l-0 bg-white hover:shadow-card transition px-3 h-[72px]">
-                        <div class="flex flex-wrap items-center justify-end gap-2">${renderActions(ticket)}</div>
+                        <div class="flex flex-nowrap items-center justify-end gap-2">${renderActions(ticket)}</div>
                     </div>
                 </td>
             </tr>
@@ -390,7 +390,7 @@ function bindSearchInputs() {
         </span>
     `;
 
-const BUTTON_BASE = 'inline-flex items-center justify-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 transition disabled:opacity-50 disabled:cursor-not-allowed';
+const BUTTON_BASE = 'inline-flex items-center justify-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 transition disabled:opacity-50 disabled:cursor-not-allowed';
 const BUTTON_PRIMARY = `${BUTTON_BASE} bg-[var(--ink-900)] text-white hover:bg-[var(--ink-800)]`;
 const BUTTON_SOFT = `${BUTTON_BASE} bg-[var(--surface-subtle)] text-[var(--ink-900)] font-medium hover:bg-[#E6F1EE]`;
 const BUTTON_ROSE = `${BUTTON_BASE} bg-[#FDECEB] text-[#B91C1C] hover:bg-[#FAD5D3]`;

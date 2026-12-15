@@ -14,6 +14,7 @@ use App\Services\QueueStateMachineService;
 use Illuminate\Contracts\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\CarbonInterface;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -302,6 +303,18 @@ class StaffDashboardController extends Controller
     /**
      * @return array<string, mixed>
      */
+    private const CLINIC_TIMEZONE = 'Asia/Kuala_Lumpur';
+
+    /**
+     * Operational analytics. Hourly buckets use the clinic's local
+     * (Malaysian) hours 08:00–17:00 — the server itself runs on UTC, so
+     * timestamps are converted before bucketing, otherwise a 15:00 MYT
+     * check-in lands in the 07:00 UTC bucket and every chart renders
+     * empty.
+     *
+     * @param  Collection<int, QueueTicket>  $tickets
+     * @return array{mean_wait_minutes: float|null, no_show_ratio: float, moh_target: int, hourly: array<int, array{arrivals: int, mean_wait: float|null}>}
+     */
     private function analytics($tickets, int $mohTarget): array
     {
         $meanWait = $tickets
@@ -314,12 +327,14 @@ class StaffDashboardController extends Controller
             ? round($finished->where('state', TicketState::Missed)->count() / $finished->count(), 3)
             : 0.0;
 
-        $hourly = collect(range(8, 17))->mapWithKeys(function (int $hour) use ($tickets) {
-            $arrivals = $tickets->filter(fn (QueueTicket $ticket) => $ticket->checked_in_at?->hour === $hour
-                || ($ticket->checked_in_at === null && $ticket->scheduled_at?->hour === $hour))->count();
+        $localHour = fn (?CarbonInterface $timestamp): ?int => $timestamp?->timezone(self::CLINIC_TIMEZONE)->hour;
+
+        $hourly = collect(range(8, 17))->mapWithKeys(function (int $hour) use ($tickets, $localHour) {
+            $arrivals = $tickets->filter(fn (QueueTicket $ticket) => $localHour($ticket->checked_in_at) === $hour
+                || ($ticket->checked_in_at === null && $localHour($ticket->scheduled_at) === $hour))->count();
 
             $hourlyWait = $tickets
-                ->filter(fn (QueueTicket $ticket) => $ticket->engaged_at?->hour === $hour && $ticket->waitingTimeMinutes() !== null)
+                ->filter(fn (QueueTicket $ticket) => $localHour($ticket->engaged_at) === $hour && $ticket->waitingTimeMinutes() !== null)
                 ->map(fn (QueueTicket $ticket) => $ticket->waitingTimeMinutes())
                 ->avg();
 

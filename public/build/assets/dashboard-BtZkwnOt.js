@@ -49,7 +49,7 @@ function e(e){return e+.5|0}var t=(e,t,n)=>Math.max(Math.min(e,n),t);function n(
                     </div>
                 </td>
                 <td class="py-1.5 pr-0">
-                    <div class="flex flex-wrap items-center gap-2 rounded-none border border-[var(--border-hairline)] border-l-0 bg-white hover:shadow-card transition px-3 h-[72px]">
+                    <div class="flex flex-nowrap items-center gap-2 rounded-none border border-[var(--border-hairline)] border-l-0 bg-white hover:shadow-card transition px-3 h-[72px] overflow-hidden">
                         <span class="whitespace-nowrap">${n}</span>
                         ${i}
                     </div>
@@ -61,7 +61,7 @@ function e(e){return e+.5|0}var t=(e,t,n)=>Math.max(Math.min(e,n),t);function n(
                 </td>
                 <td class="py-1.5 pr-1">
                     <div class="flex items-center justify-end rounded-r-[16px] border border-[var(--border-hairline)] border-l-0 bg-white hover:shadow-card transition px-3 h-[72px]">
-                        <div class="flex flex-wrap items-center justify-end gap-2">${dd(e)}</div>
+                        <div class="flex flex-nowrap items-center justify-end gap-2">${dd(e)}</div>
                     </div>
                 </td>
             </tr>
@@ -70,7 +70,7 @@ function e(e){return e+.5|0}var t=(e,t,n)=>Math.max(Math.min(e,n),t);function n(
             <svg class="h-3.5 w-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="${n}"/></svg>
             ${r}
         </span>
-    `,od=`inline-flex items-center justify-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 transition disabled:opacity-50 disabled:cursor-not-allowed`,sd=`${od} bg-[var(--ink-900)] text-white hover:bg-[var(--ink-800)]`,cd=`${od} bg-[var(--surface-subtle)] text-[var(--ink-900)] font-medium hover:bg-[#E6F1EE]`,ld=`${od} bg-[#FDECEB] text-[#B91C1C] hover:bg-[#FAD5D3]`,ud=`careq-select rounded-full border border-transparent bg-[var(--surface-subtle)] text-xs font-medium text-[var(--ink-900)] focus:border-[var(--border-strong)] focus:outline-none h-9 px-3.5 cursor-pointer`;function dd(e){let t=Bu.userRole===`admin`?`
+    `,od=`inline-flex items-center justify-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 transition disabled:opacity-50 disabled:cursor-not-allowed`,sd=`${od} bg-[var(--ink-900)] text-white hover:bg-[var(--ink-800)]`,cd=`${od} bg-[var(--surface-subtle)] text-[var(--ink-900)] font-medium hover:bg-[#E6F1EE]`,ld=`${od} bg-[#FDECEB] text-[#B91C1C] hover:bg-[#FAD5D3]`,ud=`careq-select rounded-full border border-transparent bg-[var(--surface-subtle)] text-xs font-medium text-[var(--ink-900)] focus:border-[var(--border-strong)] focus:outline-none h-9 px-3.5 cursor-pointer`;function dd(e){let t=Bu.userRole===`admin`?`
             <button data-action="void" data-id="${e.id}"
                 class="${ld} border border-[#F87171]/30">
                 Void

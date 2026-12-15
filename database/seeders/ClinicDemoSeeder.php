@@ -79,7 +79,9 @@ class ClinicDemoSeeder extends Seeder
         // the unique (clinic, date, sequence) slots).
         $clinic->tickets()->forceDelete();
 
-        $base = now()->startOfDay()->setTime(8, 0);
+        // Clinic day starts 08:00 Malaysia time (the app displays and
+        // buckets analytics in Asia/Kuala_Lumpur while the server runs UTC).
+        $base = now()->timezone('Asia/Kuala_Lumpur')->startOfDay()->setTime(8, 0)->timezone('UTC');
 
         $plan = [
             // Completed consultations.
