@@ -394,7 +394,7 @@ const BUTTON_BASE = 'inline-flex items-center justify-center gap-1.5 rounded-ful
 const BUTTON_PRIMARY = `${BUTTON_BASE} bg-[var(--ink-900)] text-white hover:bg-[var(--ink-800)]`;
 const BUTTON_SOFT = `${BUTTON_BASE} bg-[var(--surface-subtle)] text-[var(--ink-900)] font-medium hover:bg-[#E6F1EE]`;
 const BUTTON_ROSE = `${BUTTON_BASE} bg-[#FDECEB] text-[#B91C1C] hover:bg-[#FAD5D3]`;
-const SELECT_BASE = 'rounded-full border border-transparent bg-[var(--surface-subtle)] text-xs font-medium text-[var(--ink-900)] focus:border-[var(--border-strong)] focus:outline-none h-8 px-3';
+const SELECT_BASE = 'careq-select rounded-full border border-transparent bg-[var(--surface-subtle)] text-xs font-medium text-[var(--ink-900)] focus:border-[var(--border-strong)] focus:outline-none h-9 px-3.5 cursor-pointer';
 
 function renderActions(ticket) {
     const voidButton = config.userRole === 'admin'
@@ -578,7 +578,9 @@ const heroSparkline = new Chart(document.getElementById('hero-sparkline'), {
     },
 });
 
-/* MOH compliance ring: mean wait vs target utilisation (DESIGN.md §7.5) */
+/* MOH compliance ring: full doughnut ring, mean wait vs target
+   utilisation (DESIGN.md §7.5) — centre text sits exactly in the
+   middle of the ring. */
 const mohRing = new Chart(document.getElementById('moh-ring'), {
     type: 'doughnut',
     data: {
@@ -594,8 +596,6 @@ const mohRing = new Chart(document.getElementById('moh-ring'), {
     options: {
         responsive: true,
         maintainAspectRatio: false,
-        rotation: -90,
-        circumference: 180,
         plugins: { legend: { display: false }, tooltip: { enabled: false } },
     },
 });
