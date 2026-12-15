@@ -22,35 +22,52 @@ function e(e){return e+.5|0}var t=(e,t,n)=>Math.max(Math.min(e,n),t);function n(
             ${t.label}
             <span class="tabular-nums opacity-80">${Q.summary[e]??0}</span>
         </span>
-    `).join(``))}var ed=new Set;function td(){for(let e of Object.keys(Lu)){let t=document.querySelector(`[data-ticket-table="${e}"]`),n=document.querySelector(`[data-empty-note="${e}"]`);if(!t)continue;let r=(Vu[e]??``).trim().toLowerCase(),i=Q.tickets.filter(t=>t.state===e&&nd(t,r));t.innerHTML=i.map(e=>id(e)).join(``),t.querySelectorAll(`[data-ticket-row]`).forEach(e=>{let t=e.dataset.ticketRow;ed.has(t)||(ed.add(t),e.classList.add(`row-enter`))}),n&&(n.textContent=Q.tickets.some(t=>t.state===e)&&r?`No tickets match "${Vu[e].trim()}".`:`No ${e} tickets right now.`,n.classList.toggle(`hidden`,i.length>0))}Od()}function nd(e,t){return!t||e.ticket_number.toLowerCase().includes(t)||e.patient_name.toLowerCase().includes(t)}function rd(){document.querySelectorAll(`[data-ticket-search]`).forEach(e=>{e.addEventListener(`input`,()=>{Vu[e.dataset.ticketSearch]=e.value,td()})})}var id=e=>{let t=Wu(e.checked_in_at??e.scheduled_at??e.engaged_at??e.completed_at??e.missed_at),n=e.source===`walk_in`?ad(`#EEF2FF`,`#4338CA`,`M5 20v-9a3 3 0 013-3h8a3 3 0 013 3v9 M3 20h18 M9 7a3 3 0 106 0 3 3 0 10-6 0`,`Walk-in`):[e.outer_geofence_verified?ad(`#E8F4FD`,`#1D6FA5`,`M12 21s-7-5.1-7-11a7 7 0 1114 0c0 5.9-7 11-7 11z M12 12.5a2.5 2.5 0 100-5 2.5 2.5 0 000 5z`,`5 km ✓`):``,e.inner_geofence_verified?ad(`#E3F8F2`,`#0F766E`,`M3 11l9-8 9 8 M5 9v11h14V9`,`100 m ✓`):``].filter(Boolean).join(` `)||`<span class="text-xs text-[var(--slate-400)]">—</span>`,r=Lu[e.state],i=r?`<span class="inline-flex h-6 items-center gap-1 rounded-full px-2.5 text-[11px] font-semibold" style="background:${r.bg};color:${r.fg};">
+    `).join(``))}var ed=new Set;function td(){for(let e of Object.keys(Lu)){let t=document.querySelector(`[data-ticket-table="${e}"]`),n=document.querySelector(`[data-empty-note="${e}"]`);if(!t)continue;let r=(Vu[e]??``).trim().toLowerCase(),i=Q.tickets.filter(t=>t.state===e&&nd(t,r));t.innerHTML=i.map(e=>id(e)).join(``),t.querySelectorAll(`[data-ticket-row]`).forEach(e=>{let t=e.dataset.ticketRow;ed.has(t)||(ed.add(t),e.classList.add(`row-enter`))}),n&&(n.textContent=Q.tickets.some(t=>t.state===e)&&r?`No tickets match "${Vu[e].trim()}".`:`No ${e} tickets right now.`,n.classList.toggle(`hidden`,i.length>0))}Od()}function nd(e,t){return!t||e.ticket_number.toLowerCase().includes(t)||e.patient_name.toLowerCase().includes(t)}function rd(){document.querySelectorAll(`[data-ticket-search]`).forEach(e=>{e.addEventListener(`input`,()=>{Vu[e.dataset.ticketSearch]=e.value,td()})})}var id=e=>{let t=Wu(e.checked_in_at??e.scheduled_at??e.engaged_at??e.completed_at??e.missed_at),n=e.source===`walk_in`?ad(`#EEF2FF`,`#4338CA`,`M5 20v-9a3 3 0 013-3h8a3 3 0 013 3v9 M3 20h18 M9 7a3 3 0 106 0 3 3 0 10-6 0`,`Walk-in`):[e.outer_geofence_verified?ad(`#E8F4FD`,`#1D6FA5`,`M12 21s-7-5.1-7-11a7 7 0 1114 0c0 5.9-7 11-7 11z M12 12.5a2.5 2.5 0 100-5 2.5 2.5 0 000 5z`,`5 km ✓`):``,e.inner_geofence_verified?ad(`#E3F8F2`,`#0F766E`,`M3 11l9-8 9 8 M5 9v11h14V9`,`100 m ✓`):``].filter(Boolean).join(` `)||`<span class="text-xs text-[var(--slate-400)]">—</span>`,r=Lu[e.state],i=r?`<span class="inline-flex h-6 shrink-0 items-center gap-1 rounded-full px-2.5 text-[11px] font-semibold whitespace-nowrap" style="background:${r.bg};color:${r.fg};">
                    <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="${r.icon}"/></svg>
                    ${Hu(r.label)}
                </span>`:``;return`
-            <tr data-ticket-row="${e.id}" class="ticket-row">
-                <td class="py-1.5 pr-4 pl-1">
-                    <div class="flex items-center gap-3 rounded-[16px] border border-[var(--border-hairline)] bg-white hover:shadow-card transition px-4 h-[72px]" style="border-left: 4px solid ${Iu[e.state]??`#94A3B8`};">
-                        <span class="text-xl font-bold tabular-nums text-[var(--ink-900)] w-[64px] shrink-0">${Hu(e.ticket_number)}</span>
+            <tr data-ticket-row="${e.id}" class="ticket-row align-middle">
+                <td class="py-1.5 pr-0 pl-1 w-[100px]">
+                    <div class="flex items-center rounded-l-[16px] border border-[var(--border-hairline)] bg-white hover:shadow-card transition px-3.5 h-[72px] whitespace-nowrap" style="border-left: 4px solid ${Iu[e.state]??`#94A3B8`};">
+                        <span class="text-xl font-bold tabular-nums text-[var(--ink-900)]">${Hu(e.ticket_number)}</span>
+                    </div>
+                </td>
+                <td class="py-1.5 pr-0 w-[250px]">
+                    <div class="flex items-center rounded-none border border-[var(--border-hairline)] border-l-0 bg-white hover:shadow-card transition px-3.5 h-[72px]">
                         <span class="flex items-center gap-3 min-w-0">
                             <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[12px] font-bold text-[var(--ink-900)]"
                                   style="background:${r?.bg??`#F4F8F7`};">
                                 ${Hu(Uu(e.patient_name))}
                             </span>
-                            <span class="truncate max-w-[16ch] font-medium text-[var(--ink-900)]">${Hu(e.patient_name)}</span>
+                            <span class="truncate max-w-[14ch] font-medium text-[var(--ink-900)]">${Hu(e.patient_name)}</span>
                         </span>
-                        <span class="hidden lg:flex items-center gap-2 flex-1">${n} ${i}</span>
-                        <span class="ml-auto shrink-0 tabular-nums text-sm text-[var(--ink-500)]">${t}</span>
-                        <span class="hidden sm:inline-flex shrink-0">
-                            ${e.room_number?`<span class="inline-flex items-center rounded-full bg-[var(--surface-obsidian)] px-2.5 py-0.5 text-[11px] font-semibold text-white">${Hu(e.room_number)}</span>`:`<span class="text-xs text-[var(--slate-400)]">—</span>`}
-                        </span>
-                        <span class="shrink-0">
-                            <div class="flex flex-wrap items-center justify-end gap-2">${dd(e)}</div>
-                        </span>
+                    </div>
+                </td>
+                <td class="py-1.5 pr-0 w-[92px]">
+                    <div class="flex items-center rounded-none border border-[var(--border-hairline)] border-l-0 bg-white hover:shadow-card transition px-3 h-[72px] tabular-nums text-sm text-[var(--ink-500)] whitespace-nowrap">
+                        ${t}
+                    </div>
+                </td>
+                <td class="py-1.5 pr-0">
+                    <div class="flex flex-wrap items-center gap-2 rounded-none border border-[var(--border-hairline)] border-l-0 bg-white hover:shadow-card transition px-3 h-[72px]">
+                        <span class="whitespace-nowrap">${n}</span>
+                        ${i}
+                    </div>
+                </td>
+                <td class="py-1.5 pr-0 w-[96px]">
+                    <div class="flex items-center justify-center rounded-none border border-[var(--border-hairline)] border-l-0 bg-white hover:shadow-card transition px-3 h-[72px]">
+                        ${e.room_number?`<span class="inline-flex items-center rounded-full bg-[var(--surface-obsidian)] px-2.5 py-0.5 text-[11px] font-semibold text-white whitespace-nowrap">${Hu(e.room_number)}</span>`:`<span class="text-xs text-[var(--slate-400)]">—</span>`}
+                    </div>
+                </td>
+                <td class="py-1.5 pr-1">
+                    <div class="flex items-center justify-end rounded-r-[16px] border border-[var(--border-hairline)] border-l-0 bg-white hover:shadow-card transition px-3 h-[72px]">
+                        <div class="flex flex-wrap items-center justify-end gap-2">${dd(e)}</div>
                     </div>
                 </td>
             </tr>
         `},ad=(e,t,n,r)=>`
-        <span class="inline-flex h-6 items-center gap-1 rounded-full px-2.5 text-xs font-semibold" style="background:${e};color:${t};">
-            <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="${n}"/></svg>
+        <span class="inline-flex h-6 items-center gap-1 rounded-full px-2.5 text-xs font-semibold whitespace-nowrap" style="background:${e};color:${t};">
+            <svg class="h-3.5 w-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="${n}"/></svg>
             ${r}
         </span>
     `,od=`inline-flex items-center justify-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 transition disabled:opacity-50 disabled:cursor-not-allowed`,sd=`${od} bg-[var(--ink-900)] text-white hover:bg-[var(--ink-800)]`,cd=`${od} bg-[var(--surface-subtle)] text-[var(--ink-900)] font-medium hover:bg-[#E6F1EE]`,ld=`${od} bg-[#FDECEB] text-[#B91C1C] hover:bg-[#FAD5D3]`,ud=`rounded-full border border-transparent bg-[var(--surface-subtle)] text-xs font-medium text-[var(--ink-900)] focus:border-[var(--border-strong)] focus:outline-none h-8 px-3`;function dd(e){let t=Bu.userRole===`admin`?`

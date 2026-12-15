@@ -329,34 +329,51 @@ function bindSearchInputs() {
 
         const meta = STATE_META[ticket.state];
         const statePill = meta
-            ? `<span class="inline-flex h-6 items-center gap-1 rounded-full px-2.5 text-[11px] font-semibold" style="background:${meta.bg};color:${meta.fg};">
+            ? `<span class="inline-flex h-6 shrink-0 items-center gap-1 rounded-full px-2.5 text-[11px] font-semibold whitespace-nowrap" style="background:${meta.bg};color:${meta.fg};">
                    <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="${meta.icon}"/></svg>
                    ${escapeHtml(meta.label)}
                </span>`
             : '';
 
         return `
-            <tr data-ticket-row="${ticket.id}" class="ticket-row">
-                <td class="py-1.5 pr-4 pl-1">
-                    <div class="flex items-center gap-3 rounded-[16px] border border-[var(--border-hairline)] bg-white hover:shadow-card transition px-4 h-[72px]" style="border-left: 4px solid ${STATE_COLORS[ticket.state] ?? '#94A3B8'};">
-                        <span class="text-xl font-bold tabular-nums text-[var(--ink-900)] w-[64px] shrink-0">${escapeHtml(ticket.ticket_number)}</span>
+            <tr data-ticket-row="${ticket.id}" class="ticket-row align-middle">
+                <td class="py-1.5 pr-0 pl-1 w-[100px]">
+                    <div class="flex items-center rounded-l-[16px] border border-[var(--border-hairline)] bg-white hover:shadow-card transition px-3.5 h-[72px] whitespace-nowrap" style="border-left: 4px solid ${STATE_COLORS[ticket.state] ?? '#94A3B8'};">
+                        <span class="text-xl font-bold tabular-nums text-[var(--ink-900)]">${escapeHtml(ticket.ticket_number)}</span>
+                    </div>
+                </td>
+                <td class="py-1.5 pr-0 w-[250px]">
+                    <div class="flex items-center rounded-none border border-[var(--border-hairline)] border-l-0 bg-white hover:shadow-card transition px-3.5 h-[72px]">
                         <span class="flex items-center gap-3 min-w-0">
                             <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[12px] font-bold text-[var(--ink-900)]"
                                   style="background:${meta?.bg ?? '#F4F8F7'};">
                                 ${escapeHtml(initials(ticket.patient_name))}
                             </span>
-                            <span class="truncate max-w-[16ch] font-medium text-[var(--ink-900)]">${escapeHtml(ticket.patient_name)}</span>
+                            <span class="truncate max-w-[14ch] font-medium text-[var(--ink-900)]">${escapeHtml(ticket.patient_name)}</span>
                         </span>
-                        <span class="hidden lg:flex items-center gap-2 flex-1">${geofence} ${statePill}</span>
-                        <span class="ml-auto shrink-0 tabular-nums text-sm text-[var(--ink-500)]">${time}</span>
-                        <span class="hidden sm:inline-flex shrink-0">
-                            ${ticket.room_number
-                                ? `<span class="inline-flex items-center rounded-full bg-[var(--surface-obsidian)] px-2.5 py-0.5 text-[11px] font-semibold text-white">${escapeHtml(ticket.room_number)}</span>`
-                                : '<span class="text-xs text-[var(--slate-400)]">—</span>'}
-                        </span>
-                        <span class="shrink-0">
-                            <div class="flex flex-wrap items-center justify-end gap-2">${renderActions(ticket)}</div>
-                        </span>
+                    </div>
+                </td>
+                <td class="py-1.5 pr-0 w-[92px]">
+                    <div class="flex items-center rounded-none border border-[var(--border-hairline)] border-l-0 bg-white hover:shadow-card transition px-3 h-[72px] tabular-nums text-sm text-[var(--ink-500)] whitespace-nowrap">
+                        ${time}
+                    </div>
+                </td>
+                <td class="py-1.5 pr-0">
+                    <div class="flex flex-wrap items-center gap-2 rounded-none border border-[var(--border-hairline)] border-l-0 bg-white hover:shadow-card transition px-3 h-[72px]">
+                        <span class="whitespace-nowrap">${geofence}</span>
+                        ${statePill}
+                    </div>
+                </td>
+                <td class="py-1.5 pr-0 w-[96px]">
+                    <div class="flex items-center justify-center rounded-none border border-[var(--border-hairline)] border-l-0 bg-white hover:shadow-card transition px-3 h-[72px]">
+                        ${ticket.room_number
+                            ? `<span class="inline-flex items-center rounded-full bg-[var(--surface-obsidian)] px-2.5 py-0.5 text-[11px] font-semibold text-white whitespace-nowrap">${escapeHtml(ticket.room_number)}</span>`
+                            : '<span class="text-xs text-[var(--slate-400)]">—</span>'}
+                    </div>
+                </td>
+                <td class="py-1.5 pr-1">
+                    <div class="flex items-center justify-end rounded-r-[16px] border border-[var(--border-hairline)] border-l-0 bg-white hover:shadow-card transition px-3 h-[72px]">
+                        <div class="flex flex-wrap items-center justify-end gap-2">${renderActions(ticket)}</div>
                     </div>
                 </td>
             </tr>
@@ -367,8 +384,8 @@ function bindSearchInputs() {
      * Chip recipe (DESIGN.md §7.8): pastel bg + icon + label.
      */
     const chip = (bg, fg, iconPath, label) => `
-        <span class="inline-flex h-6 items-center gap-1 rounded-full px-2.5 text-xs font-semibold" style="background:${bg};color:${fg};">
-            <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="${iconPath}"/></svg>
+        <span class="inline-flex h-6 items-center gap-1 rounded-full px-2.5 text-xs font-semibold whitespace-nowrap" style="background:${bg};color:${fg};">
+            <svg class="h-3.5 w-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="${iconPath}"/></svg>
             ${label}
         </span>
     `;

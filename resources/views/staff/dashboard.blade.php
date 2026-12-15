@@ -186,7 +186,7 @@
                                    class="w-full rounded-full border border-transparent bg-[var(--surface-subtle)] pl-10 pr-4 h-10 text-sm text-[var(--ink-900)] placeholder-[var(--slate-500)] focus:bg-white focus:border-[var(--border-strong)] focus:outline-none transition">
                         </div>
                         <div class="overflow-x-auto">
-                            <table class="min-w-full text-sm">
+                            <table class="min-w-full text-sm border-separate border-spacing-y-1.5">
                                 <thead>
                                     <tr class="text-left text-[11px] font-semibold text-[var(--slate-500)]">
                                         <th class="py-2 pr-4 pl-1 font-semibold">{{ __('Ticket') }}</th>
