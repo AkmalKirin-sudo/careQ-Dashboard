@@ -8,15 +8,34 @@ use Illuminate\Support\Facades\Route;
 
 require __DIR__.'/patient.php';
 
-// Domain-aware entry: the careq-ticket.* host serves the patient PWA
-// draw page; every other host (staff) goes to the dashboard.
+// Domain-aware entry. The patient PWA runs on the app instance closest
+// to the database (careq-dashboard.wasmer.app — OVH/Roubaix). The
+// careq-ticket.* host is a lightweight redirector: its instance may be
+// provisioned far from the database (Wasmer Hobby plan offers no
+// region control), so it must never touch the DB on the redirect path.
 Route::get('/', function (Request $request) {
     if (str_contains($request->host(), 'ticket')) {
-        return app(PatientPwaController::class)->drawForm($request);
+        return redirect()->away('https://careq-dashboard.wasmer.app/queue');
     }
 
-    return redirect()->route('dashboard');
+    // Patient PWA at the root of the fast instance; staff use /dashboard.
+    return app(PatientPwaController::class)->drawForm($request);
 })->name('entry');
+
+// Redirector catch-all for the careq-ticket host: every unmatched path
+// (old QR links, shared ticket URLs) is forwarded to the fast instance
+// with its path preserved.
+Route::fallback(function (Request $request) {
+    if ($request->isMethod('GET') && str_contains($request->host(), 'ticket')) {
+        return redirect()->away('https://careq-dashboard.wasmer.app'.$request->getPathInfo());
+    }
+
+    if ($request->isMethod('GET')) {
+        return redirect()->route('patient.queue');
+    }
+
+    abort(404);
+})->name('fallback');
 
 // Marketing/about page for the staff-side story.
 Route::get('/about', function () {
