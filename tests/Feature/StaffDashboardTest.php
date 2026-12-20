@@ -13,6 +13,7 @@ use App\Services\GeofenceService;
 use App\Services\QueueStateMachineService;
 use Database\Seeders\ClinicDemoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
 
 class StaffDashboardTest extends TestCase
@@ -27,9 +28,11 @@ class StaffDashboardTest extends TestCase
     public function test_public_self_registration_is_disabled(): void
     {
         // Staff accounts are provisioned by the clinic administrator —
-        // the register routes are removed from the auth stack. (POSTs
-        // without a CSRF token short-circuit to a redirect first.)
-        $this->get('/register')->assertNotFound();
+        // the register routes are removed from the auth stack; stray
+        // GETs land on the generic redirect fallback instead.
+        $this->assertFalse(Route::has('register'));
+
+        $this->get('/register')->assertRedirect();
         $this->assertNull(User::query()->where('email', 'new-self-registration@test.local')->first());
     }
 
