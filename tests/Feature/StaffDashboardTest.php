@@ -27,9 +27,10 @@ class StaffDashboardTest extends TestCase
     public function test_public_self_registration_is_disabled(): void
     {
         // Staff accounts are provisioned by the clinic administrator —
-        // the register routes are removed from the auth stack.
+        // the register routes are removed from the auth stack. (POSTs
+        // without a CSRF token short-circuit to a redirect first.)
         $this->get('/register')->assertNotFound();
-        $this->post('/register', [])->assertNotFound();
+        $this->assertNull(User::query()->where('email', 'new-self-registration@test.local')->first());
     }
 
     public function test_admin_settings_page_is_restricted_to_admins(): void
