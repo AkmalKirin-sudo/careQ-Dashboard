@@ -328,6 +328,16 @@ function bindSearchInputs() {
             ].filter(Boolean).join(' ') || '<span class="text-xs text-[var(--slate-400)]">—</span>';
 
         const meta = STATE_META[ticket.state];
+
+        // "Leave Alert Sent" badge for remote off-site patients that
+        // already received their departure notification (DESIGN.md §3.5
+        // amber warning tint).
+        const leaveBadge = ticket.state === 'scheduled' && ticket.departure_alert_sent_at
+            ? `<span class="inline-flex h-6 items-center gap-1 rounded-full px-2.5 text-xs font-semibold whitespace-nowrap" style="background:#FEF3C7;color:#92400E;">
+                   <svg class="h-3.5 w-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+                   Leave Alert ${formatTime(ticket.departure_alert_sent_at)}
+               </span>`
+            : '';
         const statePill = meta
             ? `<span class="inline-flex h-6 shrink-0 items-center gap-1 rounded-full px-2.5 text-[11px] font-semibold whitespace-nowrap" style="background:${meta.bg};color:${meta.fg};">
                    <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="${meta.icon}"/></svg>
@@ -360,7 +370,7 @@ function bindSearchInputs() {
                 </td>
                 <td class="py-1.5 pr-0">
                     <div class="flex flex-nowrap items-center gap-2 rounded-none border border-[var(--border-hairline)] border-l-0 bg-white hover:shadow-card transition px-3 h-[72px] overflow-hidden">
-                        <span class="whitespace-nowrap">${geofence}</span>
+                        <span class="whitespace-nowrap">${geofence} ${leaveBadge}</span>
                         ${statePill}
                     </div>
                 </td>

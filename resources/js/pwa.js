@@ -270,42 +270,6 @@ if (drawPage) {
         document.getElementById('lq-count-engaged').textContent = data.counts.engaged;
         document.getElementById('lq-count-scheduled').textContent = data.counts.scheduled;
 
-        // Clinic Busyness card (DESIGN.md §9.1): Smooth / Moderate / Busy.
-        const waiting = Number(data.counts.waiting ?? 0);
-        const level = waiting <= 7 ? 'smooth' : (waiting <= 15 ? 'moderate' : 'busy');
-        const levels = {
-            smooth: { label: 'Smooth', cls: 'bg-[#E3F8F2] text-[#0F766E]', dot: 'bg-[#2AB3A6]' },
-            moderate: { label: 'Moderate', cls: 'bg-[#FEF3C7] text-[#92400E]', dot: 'bg-[#F7C948]' },
-            busy: { label: 'Busy', cls: 'bg-[#FDECEB] text-[#B91C1C]', dot: 'bg-[#F87171]' },
-        };
-        const meta = levels[level];
-
-        const busyPill = document.getElementById('busy-level');
-        const busyDot = document.getElementById('busy-dot');
-        const busyLabel = document.getElementById('busy-label');
-        const busyWaiting = document.getElementById('busy-waiting');
-        const busyServing = document.getElementById('busy-serving');
-
-        if (busyPill && meta) {
-            busyPill.className = `inline-flex h-7 items-center gap-1.5 rounded-full px-3 text-xs font-bold ${meta.cls}`;
-        }
-
-        if (busyDot && meta) {
-            busyDot.className = `h-2 w-2 rounded-full ${meta.dot}`;
-        }
-
-        if (busyLabel) {
-            busyLabel.textContent = meta.label;
-        }
-
-        if (busyWaiting) {
-            busyWaiting.textContent = waiting;
-        }
-
-        if (busyServing) {
-            busyServing.textContent = data.serving?.[0]?.ticket_number ?? '—';
-        }
-
         const serving = document.getElementById('lq-serving');
         serving.innerHTML = data.serving.length
             ? data.serving.map((item) => `
@@ -319,6 +283,100 @@ if (drawPage) {
         nextUp.innerHTML = data.next_up.length
             ? data.next_up.map((item) => `<span class="inline-block rounded-full bg-[var(--surface-subtle)] px-3 py-1.5 me-1.5 mb-1 text-xs font-semibold tabular-nums text-[var(--ink-900)]">${escapeHtml(item.ticket_number)}</span>`).join('')
             : '<span class="text-[var(--ink-500)] text-xs">Queue is empty — draw a ticket to be first!</span>';
+    };
+
+    /* ---------------- public busyness snapshot ---------------------- */
+
+    /**
+     * Live Clinic Status card: anonymized crowd level, stat chips and
+     * a Popular-Times-style mini chart from /api/pwa/clinics/{id}/busyness.
+     */
+    const loadBusyness = async (clinicId) => {
+        if (!clinicId) {
+            return;
+        }
+
+        try {
+            const response = await fetch(`/api/pwa/clinics/${clinicId}/busyness`, {
+                headers: { Accept: 'application/json' },
+            });
+
+            if (response.ok) {
+                renderBusyness(await response.json());
+            }
+        } catch (error) {
+            // Silent: the 60 s poll / next event retries.
+        }
+    };
+
+    const renderBusyness = (data) => {
+        const levels = {
+            quiet: { label: 'Quiet', cls: 'bg-[#E3F8F2] text-[#0F766E]', dot: 'bg-[#2AB3A6]' },
+            moderate: { label: 'Moderate', cls: 'bg-[#FEF3C7] text-[#92400E]', dot: 'bg-[#F7C948]' },
+            busy: { label: 'Busy', cls: 'bg-[#FDECEB] text-[#B91C1C]', dot: 'bg-[#F87171]' },
+        };
+        const meta = levels[data.level] ?? levels.quiet;
+
+        const pill = document.getElementById('bs-level');
+        const dot = document.getElementById('bs-dot');
+        const label = document.getElementById('bs-label');
+        const waiting = document.getElementById('bs-waiting');
+        const scheduled = document.getElementById('bs-scheduled');
+        const wait = document.getElementById('bs-wait');
+        const updated = document.getElementById('bs-updated');
+        const chart = document.getElementById('bs-chart');
+
+        if (pill && meta) {
+            pill.className = `inline-flex h-7 items-center gap-1.5 rounded-full px-3 text-xs font-bold ${meta.cls}`;
+        }
+
+        if (dot && meta) {
+            dot.className = `h-2 w-2 rounded-full ${meta.dot}`;
+        }
+
+        if (label) {
+            label.textContent = meta.label;
+        }
+
+        if (waiting) {
+            waiting.textContent = data.waiting_count ?? '—';
+        }
+
+        if (scheduled) {
+            scheduled.textContent = data.scheduled_count ?? '—';
+        }
+
+        if (wait) {
+            // Warn when approaching/exceeding the MOH wait target.
+            const overTarget = (data.estimated_new_wait_mins ?? 0) >= (data.moh_wait_target_mins ?? 60);
+
+            wait.textContent = `~${data.estimated_new_wait_mins ?? '—'} min`;
+            wait.className = `text-lg font-bold tabular-nums leading-none ${overTarget ? 'text-[#B91C1C]' : 'text-[var(--ink-900)]'}`;
+        }
+
+        if (updated) {
+            updated.textContent = data.updated_at
+                ? `Updated ${new Date(data.updated_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+                : '—';
+        }
+
+        if (chart && Array.isArray(data.hourly_arrivals)) {
+            const max = Math.max(1, ...data.hourly_arrivals.map((entry) => entry.count));
+
+            chart.innerHTML = data.hourly_arrivals.map((entry) => `
+                <span class="flex-1 rounded-t-[4px] ${entry.is_current ? 'bg-[#F49D6E]' : 'bg-[#68C7B8]'}"
+                      style="height: ${Math.max(8, Math.round((entry.count / max) * 100))}%;"
+                      title="${entry.hour} · ${entry.count} arrivals"></span>
+            `).join('');
+        }
+    };
+
+    // Debounced refresh: queue broadcasts can arrive in bursts.
+    let busynessDebounceTimer = null;
+
+    const scheduleBusynessRefresh = (clinicId) => {
+        clearTimeout(busynessDebounceTimer);
+        busynessDebounceTimer = setTimeout(() => loadBusyness(clinicId), 1500);
     };
 
     const loadLiveQueue = async (clinicId) => {
@@ -350,6 +408,7 @@ if (drawPage) {
             .listen('.QueueStateUpdated', () => {
                 setLqStatus(true);
                 loadLiveQueue(clinicId);
+                scheduleBusynessRefresh(clinicId);
             })
             .listen('.PatientGeofenceChecked', () => {
                 setLqStatus(true);
@@ -358,6 +417,7 @@ if (drawPage) {
             .listen('.QueueTicketVoided', () => {
                 setLqStatus(true);
                 loadLiveQueue(clinicId);
+                scheduleBusynessRefresh(clinicId);
             });
     };
 
@@ -366,6 +426,7 @@ if (drawPage) {
 
         if (clinicId) {
             loadLiveQueue(clinicId);
+            loadBusyness(clinicId);
             subscribeClinicBoard(clinicId);
         }
     };
@@ -379,6 +440,16 @@ if (drawPage) {
             refreshBoard();
         }
     }, 5000);
+
+    // Busyness snapshot poll: gentle 60 s refresh even while connected
+    // (kept cheap — one aggregate GET per minute).
+    setInterval(() => {
+        const clinicId = clinicSelect?.value;
+
+        if (clinicId) {
+            loadBusyness(clinicId);
+        }
+    }, 60000);
 
     window.Echo?.connector?.pusher?.connection
         ?.bind('connected', () => setLqStatus(true));
@@ -427,8 +498,75 @@ if (ticketPage) {
         toggle('qr-section', ['scheduled', 'waiting', 'engaged'].includes(state));
     };
 
-    const renderGeofence = (flags) => {
-        const outer = document.getElementById('chip-outer');
+    /**
+     * Travel info pill for remote scheduled patients: scalar distance +
+     * deterministic travel estimate recorded at draw (DESIGN.md §9.1).
+     */
+    const renderTravelInfo = (data) => {
+        const pill = document.getElementById('travel-pill');
+        const text = document.getElementById('travel-pill-text');
+
+        if (!pill || !text) {
+            return;
+        }
+
+        if (data.state === 'scheduled' && data.initial_distance_m) {
+            const km = (data.initial_distance_m / 1000).toFixed(1);
+
+            text.textContent = `~${km} km away · Est. ${data.estimated_travel_mins ?? '—'} min drive`;
+            pill.classList.remove('hidden');
+        } else {
+            pill.classList.add('hidden');
+        }
+    };
+
+    /**
+     * "Time to Leave Now" banner — rendered from a live broadcast or
+     * restored on load when the alert latch is already set.
+     */
+    const renderDepartureBanner = (data) => {
+        if (data.state === 'scheduled' && data.departure_alert_sent_at) {
+            showDepartureBanner(
+                `Head to the clinic now — about ${data.estimated_travel_mins ?? '—'} min travel time, `
+                + `the queue is catching up with you.`,
+            );
+
+            return;
+        }
+
+        hideDepartureBanner();
+    };
+
+    const showDepartureBanner = (message) => {
+        const banner = document.getElementById('departure-banner');
+        const text = document.getElementById('departure-banner-text');
+
+        if (text) {
+            text.textContent = message;
+        }
+
+        if (banner) {
+            banner.classList.remove('hidden');
+            banner.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+
+        // Distinct gentle vibration pattern for the departure nudge.
+        navigator.vibrate?.([200, 100, 200]);
+        playChime();
+
+        if ('Notification' in window && Notification.permission === 'granted') {
+            new Notification('CareQ — Time to leave now', {
+                body: message,
+                icon: '/icons/careq-icon.svg',
+            });
+        }
+    };
+
+    const hideDepartureBanner = () => {
+        document.getElementById('departure-banner')?.classList.add('hidden');
+    };
+
+    const renderGeofence = (flags) => {        const outer = document.getElementById('chip-outer');
         const inner = document.getElementById('chip-inner');
 
         if (outer) {
@@ -462,6 +600,8 @@ if (ticketPage) {
 
     const applyStatus = (data) => {
         renderState(data.state);
+        renderTravelInfo(data);
+        renderDepartureBanner(data);
 
         // Full-card room-call transformation (DESIGN.md §9.3).
         const roomEl = document.getElementById('your-turn-room');
@@ -765,7 +905,16 @@ if (ticketPage) {
                     roomCallAlert(event.room_number);
                 }
 
+                // Departing the scheduled state retires the banner.
+                if (event.new_state && event.new_state !== 'scheduled') {
+                    hideDepartureBanner();
+                }
+
                 loadStatus();
+            })
+            .listen('.DepartureAlertTriggered', (event) => {
+                setWsStatus(true);
+                showDepartureBanner(event.message ?? 'Time to leave for the clinic now.');
             });
 
         window.Echo.connector.pusher.connection.bind('connected', () => setWsStatus(true));

@@ -57,10 +57,37 @@
                 </div>
             </section>
 
-            {{-- Last updated --}}
+            {{-- Last updated + travel info (scheduled only) --}}
             <p class="text-center text-[13px] text-[var(--ink-500)]">
                 {{ __('Last updated') }} <span id="last-updated" class="font-medium tabular-nums text-[var(--ink-900)]">—</span>
             </p>
+
+            {{-- Travel info pill for remote scheduled patients (distance +
+                 travel estimate recorded at draw — scalar only, never GPS) --}}
+            <p id="travel-pill" class="hidden text-center">
+                <span class="inline-flex items-center gap-1.5 rounded-full bg-[var(--surface-subtle)] px-3.5 py-1.5 text-xs font-semibold text-[var(--slate-600)]">
+                    <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 11l9-8 9 8M5 9v11h14V9"/>
+                    </svg>
+                    <span id="travel-pill-text">—</span>
+                </span>
+            </p>
+
+            {{-- "Time to Leave Now" departure alert (amber, DESIGN.md §3.5) --}}
+            <section id="departure-banner" class="hidden rounded-[20px] p-5 border" role="alert"
+                     style="background: linear-gradient(135deg, #FEF3C7 0%, #FFFFFF 70%); border-color: #F7C948;">
+                <div class="flex items-start gap-3">
+                    <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#F7C948] text-[var(--ink-900)]">
+                        <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+                        </svg>
+                    </span>
+                    <div class="min-w-0">
+                        <h2 class="text-base font-bold text-[var(--ink-900)]">{{ __('Time to Leave Now') }}</h2>
+                        <p id="departure-banner-text" class="mt-1 text-sm text-[var(--slate-600)] leading-relaxed">—</p>
+                    </div>
+                </div>
+            </section>
 
             {{-- Viva demo GPS source (always available) --}}
             <div class="rounded-[16px] border border-dashed border-[var(--border-strong)] bg-[var(--surface-subtle)]/60 px-4 py-3">

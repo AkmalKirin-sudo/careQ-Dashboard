@@ -70,6 +70,7 @@ class StaffDashboardController extends Controller
                 'engaged_at' => $ticket->engaged_at?->toIso8601String(),
                 'completed_at' => $ticket->completed_at?->toIso8601String(),
                 'missed_at' => $ticket->missed_at?->toIso8601String(),
+                'departure_alert_sent_at' => $ticket->departure_alert_sent_at?->toIso8601String(),
                 'outer_geofence_verified' => (bool) $ticket->outer_geofence_verified,
                 'inner_geofence_verified' => (bool) $ticket->inner_geofence_verified,
             ]),

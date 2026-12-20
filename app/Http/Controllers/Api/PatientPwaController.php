@@ -9,7 +9,9 @@ use App\Http\Controllers\Controller;
 use App\Models\Clinic;
 use App\Models\Patient;
 use App\Models\QueueTicket;
+use App\Services\DepartureAlertService;
 use App\Services\GeofenceService;
+use App\Services\QueueEstimatorService;
 use App\Services\QueueStateMachineService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -26,6 +28,7 @@ class PatientPwaController extends Controller
     public function __construct(
         private GeofenceService $geofence,
         private QueueStateMachineService $stateMachine,
+        private QueueEstimatorService $estimator,
     ) {}
 
     /**
@@ -98,6 +101,24 @@ class PatientPwaController extends Controller
             actorType: 'patient',
         );
 
+        // Record the SCALAR distance + deterministic travel estimate
+        // from the geofence check we just ran; the raw (lat, lon) are
+        // already discarded (never persisted — FYP privacy claim).
+        $initialDistanceM = (int) round($result['distance_m']);
+        $ticket->forceFill([
+            'initial_distance_m' => $initialDistanceM,
+            'estimated_travel_mins' => $this->estimator->estimateTravelMinutes($initialDistanceM, $clinic->inner_radius_m),
+        ])->save();
+
+        // Edge case: a remote patient drawing into a nearly-empty
+        // queue may need to leave immediately.
+        try {
+            app(DepartureAlertService::class)->evaluateForClinic($clinic->id);
+        } catch (\Throwable $error) {
+            // Alerting must never block a successful draw.
+            report($error);
+        }
+
         return response()->json([
             'session_token' => $patient->session_token,
             'existing' => false,
@@ -127,6 +148,9 @@ class PatientPwaController extends Controller
             'room_number' => $ticket->room?->room_number,
             'outer_geofence_verified' => $ticket->outer_geofence_verified,
             'inner_geofence_verified' => $ticket->inner_geofence_verified,
+            'initial_distance_m' => $ticket->initial_distance_m,
+            'estimated_travel_mins' => $ticket->estimated_travel_mins,
+            'departure_alert_sent_at' => $ticket->departure_alert_sent_at?->toIso8601String(),
             'metrics' => $this->metrics($ticket),
         ]);
     }
@@ -288,6 +312,18 @@ class PatientPwaController extends Controller
             'state' => $ticket->state->value,
             'session_token' => $ticket->patient->session_token,
         ]);
+    }
+
+    /**
+     * Public, strictly anonymized live crowd snapshot for the PWA
+     * entry screen. Aggregate counts and estimates only — zero PII
+     * (no names, phones, emails, or ticket numbers are ever exposed).
+     */
+    public function busyness(Clinic $clinic): JsonResponse
+    {
+        return response()->json(
+            $this->estimator->getBusynessSnapshot($clinic),
+        );
     }
 
     /**

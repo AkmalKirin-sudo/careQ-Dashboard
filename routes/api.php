@@ -42,6 +42,10 @@ Route::get('/pwa/queue/{clinic}', [PatientPwaApiController::class, 'queueSnapsho
     ->middleware('throttle:60,1')
     ->name('api.pwa.queue');
 
+Route::get('/pwa/clinics/{clinic}/busyness', [PatientPwaApiController::class, 'busyness'])
+    ->middleware('throttle:60,1')
+    ->name('api.pwa.clinics.busyness');
+
 Route::post('/pwa/tickets/{uuid}/check-in', [PatientPwaApiController::class, 'checkIn'])
     ->middleware('throttle:30,1')
     ->name('api.pwa.tickets.check-in');

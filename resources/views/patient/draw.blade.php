@@ -5,25 +5,38 @@
 @section('content')
     <div x-data="patientDraw({{ $demo ? 'true' : 'false' }})" class="space-y-5">
 
-        {{-- Clinic Busyness card (DESIGN.md §9.1) — JS fills crowd level + estimates --}}
+        {{-- Live Clinic Status (glassmorphic, DESIGN.md §6.4/§9.1) --}}
         <section id="busyness-card" class="rounded-[24px] p-4" style="background: var(--surface-frosted-solid); border: 1px solid var(--border-hairline);">
             <div class="flex items-center justify-between gap-3">
-                <div>
-                    <p class="text-[11px] font-semibold uppercase tracking-widest text-[var(--ink-500)]">{{ __('Clinic right now') }}</p>
-                    <p class="mt-1.5 flex items-center gap-2">
-                        <span id="busy-level" class="inline-flex h-7 items-center gap-1.5 rounded-full px-3 text-xs font-bold bg-[var(--surface-subtle)] text-[var(--slate-600)]">
-                            <span id="busy-dot" class="h-2 w-2 rounded-full bg-[var(--slate-400)]"></span>
-                            <span id="busy-label">{{ __('Loading…') }}</span>
-                        </span>
-                        <span class="text-sm text-[var(--ink-500)]">
-                            <span id="busy-waiting" class="font-bold tabular-nums text-[var(--ink-900)]">—</span> {{ __('waiting') }}
-                        </span>
-                    </p>
+                <p class="text-[11px] font-semibold uppercase tracking-widest text-[var(--ink-500)]">{{ __('Live Clinic Status') }}</p>
+                <span id="bs-updated" class="text-[11px] text-[var(--ink-500)]">—</span>
+            </div>
+
+            <p class="mt-2.5">
+                <span id="bs-level" class="inline-flex h-7 items-center gap-1.5 rounded-full px-3 text-xs font-bold bg-[var(--surface-subtle)] text-[var(--slate-600)]">
+                    <span id="bs-dot" class="h-2 w-2 rounded-full bg-[var(--slate-400)]"></span>
+                    <span id="bs-label">{{ __('Loading…') }}</span>
+                </span>
+            </p>
+
+            <div class="mt-3 grid grid-cols-3 gap-2 text-center">
+                <div class="rounded-[16px] bg-[var(--surface-subtle)] p-2.5">
+                    <div id="bs-waiting" class="text-lg font-bold tabular-nums leading-none text-[var(--ink-900)]">—</div>
+                    <div class="mt-1 text-[10px] font-semibold uppercase tracking-wide text-[var(--ink-500)]">{{ __('On-site') }}</div>
                 </div>
-                <div class="text-right">
-                    <p class="text-[11px] font-semibold uppercase tracking-widest text-[var(--ink-500)]">{{ __('Now serving') }}</p>
-                    <p id="busy-serving" class="mt-1 text-2xl font-extrabold tabular-nums leading-none">—</p>
+                <div class="rounded-[16px] bg-[var(--surface-subtle)] p-2.5">
+                    <div id="bs-scheduled" class="text-lg font-bold tabular-nums leading-none text-[var(--ink-900)]">—</div>
+                    <div class="mt-1 text-[10px] font-semibold uppercase tracking-wide text-[var(--ink-500)]">{{ __('En route') }}</div>
                 </div>
+                <div class="rounded-[16px] bg-[var(--surface-subtle)] p-2.5">
+                    <div id="bs-wait" class="text-lg font-bold tabular-nums leading-none text-[var(--ink-900)]">—</div>
+                    <div class="mt-1 text-[10px] font-semibold uppercase tracking-wide text-[var(--ink-500)]">{{ __('Est. wait') }}</div>
+                </div>
+            </div>
+
+            <div class="mt-3">
+                <p class="text-[10px] font-semibold uppercase tracking-widest text-[var(--ink-500)]">{{ __("Today's Crowd") }}</p>
+                <div id="bs-chart" class="mt-1.5 flex items-end gap-[3px] h-12" aria-hidden="true"></div>
             </div>
         </section>
 

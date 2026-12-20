@@ -83,6 +83,7 @@
              'scheduled_at' => $t->scheduled_at?->toIso8601String(),
              'checked_in_at' => $t->checked_in_at?->toIso8601String(),
              'engaged_at' => $t->engaged_at?->toIso8601String(),
+             'departure_alert_sent_at' => $t->departure_alert_sent_at?->toIso8601String(),
              'outer_geofence_verified' => $t->outer_geofence_verified,
              'inner_geofence_verified' => $t->inner_geofence_verified,
          ])) }}'>

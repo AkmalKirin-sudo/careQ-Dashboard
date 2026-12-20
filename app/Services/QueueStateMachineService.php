@@ -192,6 +192,19 @@ class QueueStateMachineService
 
         QueueStateUpdated::dispatch($ticket);
 
+        // "Leave Now" re-evaluation after queue-advancing transitions:
+        // each served/missed/finished patient shortens the estimated
+        // wait for the remaining remote patients. Runs OUTSIDE the
+        // DB transaction, guarded so an alerting failure can never
+        // fail or roll back an FSM transition.
+        if (in_array($event, [TicketEvent::CallToRoom, TicketEvent::FinishSession, TicketEvent::NoShow, TicketEvent::CheckInTimeout], true)) {
+            try {
+                app(DepartureAlertService::class)->evaluateForClinic($ticket->clinic_id);
+            } catch (\Throwable $error) {
+                report($error);
+            }
+        }
+
         return $ticket;
     }
 
