@@ -115,6 +115,25 @@ class StaffDashboardController extends Controller
         ], 201);
     }
 
+    /**
+     * Admin-only management surface: clinic configuration (geofence
+     * radii, MOH target), consultation rooms, and staff accounts.
+     * Read-only in this version — changes are made via the seeder /
+     * CLI so the FSM and queue data are never mutated from the UI.
+     */
+    public function settings(): View
+    {
+        abort_unless(auth()->user()->role?->value === 'admin', 403);
+
+        $clinic = $this->currentClinic();
+
+        return view('staff.settings', [
+            'clinic' => $clinic,
+            'rooms' => $clinic->rooms()->orderBy('room_number')->get(),
+            'staff' => User::query()->where('clinic_id', $clinic->id)->orderBy('name')->get(['id', 'name', 'email', 'role', 'created_at']),
+        ]);
+    }
+
     public function checkIn(Request $request, QueueTicket $ticket): JsonResponse
     {
         $this->apply($ticket, TicketEvent::CheckIn, 'staff', 'Simulated 100 m check-in (Phase 1 helper)');

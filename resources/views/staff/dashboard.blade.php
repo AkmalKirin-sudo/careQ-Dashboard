@@ -1,39 +1,21 @@
 <x-app-layout>
     <x-slot name="header">
         @php($klNow = now()->timezone('Asia/Kuala_Lumpur'))
-        <div class="w-full flex items-center gap-4 min-w-0">
+        <div class="w-full flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4 min-w-0">
             <div class="min-w-0">
-                <h1 class="truncate text-xl sm:text-[28px] font-bold leading-tight tracking-[-0.01em] text-[var(--ink-900)]">
+                <h1 class="text-xl sm:text-2xl font-bold leading-tight tracking-[-0.01em] text-[var(--ink-900)] truncate">
                     {{ __('Good') }} {{ $klNow->hour < 12 ? 'Morning' : ($klNow->hour < 18 ? 'Afternoon' : 'Evening') }}, {{ $clinic->name }}
                 </h1>
-                <p class="hidden sm:block mt-0.5 text-sm text-[var(--ink-500)]">
-                    {{ $klNow->translatedFormat('l, d F Y') }} · {{ $clinic->rooms()->count() }} {{ __('rooms open') }}
+                <p class="mt-0.5 text-sm text-[var(--ink-500)] flex items-center gap-2 flex-wrap">
+                    <span>{{ $klNow->translatedFormat('l, d F Y') }} · {{ $clinic->rooms()->count() }} {{ __('rooms open') }}</span>
+                    <span class="inline-flex items-center gap-1.5 rounded-full bg-[var(--teal-50)] px-2.5 py-0.5 text-xs font-semibold text-[var(--teal-700)]">
+                        <span id="ws-status" class="inline-flex h-2 w-2 rounded-full bg-red-500"></span>
+                        <span id="ws-status-text">Connecting…</span>
+                    </span>
                 </p>
             </div>
 
-            {{-- Live Sync pill (DESIGN.md §7.15) --}}
-            <span class="shrink-0 hidden sm:inline-flex items-center gap-1.5 rounded-full bg-[var(--teal-50)] px-3 py-1.5 text-xs font-semibold text-[var(--teal-700)]">
-                <span id="ws-status" class="inline-flex h-2 w-2 rounded-full bg-red-500"></span>
-                <span id="ws-status-text">Connecting…</span>
-            </span>
-
             <span class="flex-1"></span>
-
-            {{-- Quiet quick KPIs (DESIGN.md §7.2) --}}
-            <div class="hidden lg:flex items-center gap-6 mr-2">
-                <div class="text-right">
-                    <div class="text-[11px] font-semibold text-[var(--ink-500)]">{{ __('Avg wait') }}</div>
-                    <div data-counter="mean_wait" class="text-xl font-bold tabular-nums leading-none mt-1">—</div>
-                </div>
-                <div class="text-right">
-                    <div class="text-[11px] font-semibold text-[var(--ink-500)]">{{ __('Waiting') }}</div>
-                    <div data-counter="waiting" class="text-xl font-bold tabular-nums leading-none mt-1">{{ $summary['waiting'] ?? 0 }}</div>
-                </div>
-                <div class="text-right">
-                    <div class="text-[11px] font-semibold text-[var(--ink-500)]">{{ __('No-show') }}</div>
-                    <div data-counter="no_show_ratio" class="text-xl font-bold tabular-nums leading-none mt-1">—</div>
-                </div>
-            </div>
 
             <div class="shrink-0 flex items-center gap-2">
                 <button type="button"
@@ -44,15 +26,17 @@
                     </svg>
                     <span class="hidden sm:inline">{{ __('Register Walk-in Patient (Counter)') }}</span><span class="sm:hidden">{{ __('Walk-In') }}</span>
                 </button>
-                <button type="button"
-                        data-action="simulate"
-                        title="{{ __('Simulate Incoming Patient (5 km Verified)') }}"
-                        class="inline-flex items-center justify-center gap-2 rounded-full bg-[var(--surface-subtle)] hover:bg-[#E6F1EE] px-4 py-2.5 text-sm font-medium text-[var(--ink-900)] transition">
-                    <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
-                    </svg>
-                    <span class="hidden xl:inline">{{ __('Simulate Incoming Patient (5 km Verified)') }}</span>
-                </button>
+                @if (config('app.demo_mode'))
+                    <button type="button"
+                            data-action="simulate"
+                            title="{{ __('Simulate Incoming Patient (5 km Verified)') }}"
+                            class="inline-flex items-center justify-center gap-2 rounded-full bg-[var(--surface-subtle)] hover:bg-[#E6F1EE] px-4 py-2.5 text-sm font-medium text-[var(--ink-900)] transition">
+                        <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
+                        </svg>
+                        <span class="hidden xl:inline">{{ __('Simulate Incoming Patient (5 km Verified)') }}</span>
+                    </button>
+                @endif
                 <p class="hidden xl:block text-xs text-[var(--ink-500)] whitespace-nowrap">
                     {{ __('Updated') }} <span id="last-updated" class="font-medium tabular-nums">—</span>
                 </p>
@@ -298,6 +282,43 @@
         </div>
 
         <div id="careq-toast" class="fixed bottom-6 right-6 z-[70] space-y-2"></div>
+
+        {{-- Accessible walk-in registration dialog (replaces window.prompt —
+             review finding #3): proper dialog semantics, labelled fields,
+             inline validation, focus management, Escape to close. --}}
+        <div id="walkin-modal" class="hidden fixed inset-0 z-[60]" role="dialog" aria-modal="true" aria-labelledby="walkin-title">
+            <div id="walkin-backdrop" class="absolute inset-0" style="background: rgba(24, 33, 45, 0.4);"></div>
+            <div class="relative min-h-full flex items-center justify-center p-4">
+                <div class="w-full max-w-md rounded-[24px] bg-white shadow-float p-6" style="box-shadow: var(--shadow-float);">
+                    <h2 id="walkin-title" class="text-lg font-bold text-[var(--ink-900)]">{{ __('Register Walk-in Patient') }}</h2>
+                    <p class="mt-1 text-sm text-[var(--ink-500)]">{{ __('The patient is at the counter — physical presence is attested by you (no GPS verification).') }}</p>
+
+                    <form id="walkin-form" class="mt-5 space-y-4" novalidate>
+                        <div>
+                            <label for="walkin-name" class="block text-xs font-semibold text-[var(--ink-900)]">{{ __('Full Name') }} <span class="text-[#B91C1C]">*</span></label>
+                            <input id="walkin-name" type="text" maxlength="100" autocomplete="off" required
+                                   class="mt-1.5 block w-full h-12 rounded-full border border-transparent bg-[var(--surface-subtle)] px-4 text-base text-[var(--ink-900)] focus:bg-white focus:border-[var(--border-strong)] focus:outline-none transition"
+                                   placeholder="{{ __('Patient name as per IC') }}">
+                        </div>
+                        <div>
+                            <label for="walkin-phone" class="block text-xs font-semibold text-[var(--ink-900)]">{{ __('Phone Number') }} <span class="font-normal text-[var(--slate-400)]">({{ __('optional') }})</span></label>
+                            <input id="walkin-phone" type="tel" maxlength="20" autocomplete="off"
+                                   class="mt-1.5 block w-full h-12 rounded-full border border-transparent bg-[var(--surface-subtle)] px-4 text-base text-[var(--ink-900)] focus:bg-white focus:border-[var(--border-strong)] focus:outline-none transition"
+                                   placeholder="012-345 6789">
+                        </div>
+                        <p id="walkin-error" class="hidden rounded-[16px] bg-[#FDECEB] border border-[#F87171]/40 px-4 py-2.5 text-sm text-[#B91C1C]" role="alert"></p>
+                        <div class="flex items-center justify-end gap-2 pt-1">
+                            <button type="button" id="walkin-cancel"
+                                    class="rounded-full bg-[var(--surface-subtle)] hover:bg-[#E6F1EE] px-5 py-2.5 text-sm font-medium text-[var(--ink-900)] transition">{{ __('Cancel') }}</button>
+                            <button type="submit" id="walkin-submit"
+                                    class="rounded-full bg-[var(--ink-900)] hover:bg-[var(--ink-800)] px-6 py-2.5 text-sm font-semibold text-white transition disabled:opacity-50 disabled:cursor-not-allowed">
+                                {{ __('Register Walk-in') }}
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
     </div>
 
     <script>

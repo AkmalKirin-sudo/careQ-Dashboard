@@ -1,6 +1,6 @@
 {
   "resources/css/app.css": {
-    "file": "assets/app-BDao4sH5.css",
+    "file": "assets/app-DpOCHYn5.css",
     "name": "app",
     "names": [
       "app.css"
@@ -9,13 +9,13 @@
     "isEntry": true
   },
   "resources/js/app.js": {
-    "file": "assets/app--F517GG_.js",
+    "file": "assets/app-CJA1ox18.js",
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true
   },
   "resources/js/dashboard.js": {
-    "file": "assets/dashboard-CvxNTVp3.js",
+    "file": "assets/dashboard-C0itLbcm.js",
     "name": "dashboard",
     "src": "resources/js/dashboard.js",
     "isEntry": true

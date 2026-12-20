@@ -28,8 +28,8 @@
             No backdrop-blur on the PWA — solid frosted fallback for low-end devices. --}}
         <div class="mx-auto max-w-md min-h-screen flex flex-col"
              style="background: var(--surface-frosted-solid); padding-bottom: env(safe-area-inset-bottom);">
-            <header class="sticky top-0 z-20 flex h-14 items-center justify-between px-5"
-                    style="background: var(--surface-frosted-solid); border-bottom: 1px solid var(--border-hairline);">
+            <header class="sticky top-0 z-20 flex h-14 items-center justify-between px-5 bg-white"
+                    style="border-bottom: 1px solid var(--border-hairline);">
                 <a href="{{ route('patient.queue') }}" class="flex items-baseline gap-0.5 select-none" aria-label="CareQ home">
                     <span class="text-xl font-extrabold tracking-tight text-[var(--ink-900)]">Care</span><span class="text-xl font-extrabold tracking-tight text-[var(--teal-500)]">Q</span>
                 </a>

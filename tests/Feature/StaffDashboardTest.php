@@ -24,6 +24,32 @@ class StaffDashboardTest extends TestCase
         $this->get('/dashboard')->assertRedirect('/login');
     }
 
+    public function test_public_self_registration_is_disabled(): void
+    {
+        // Staff accounts are provisioned by the clinic administrator —
+        // the register routes are removed from the auth stack.
+        $this->get('/register')->assertNotFound();
+        $this->post('/register', [])->assertNotFound();
+    }
+
+    public function test_admin_settings_page_is_restricted_to_admins(): void
+    {
+        $this->seed(ClinicDemoSeeder::class);
+
+        $staff = User::query()->where('email', 'staff@careq.test')->firstOrFail();
+        $admin = User::query()->where('email', 'admin@careq.test')->firstOrFail();
+
+        $this->actingAs($staff)->get('/admin/settings')->assertForbidden();
+
+        $response = $this->actingAs($admin)->get('/admin/settings');
+
+        $response->assertOk();
+        $response->assertViewIs('staff.settings');
+        $response->assertSee('Clinic & Geofence');
+        $response->assertSee('Consultation Rooms');
+        $response->assertSee('admin@careq.test');
+    }
+
     public function test_staff_can_view_the_live_dashboard(): void
     {
         $this->seed(ClinicDemoSeeder::class);

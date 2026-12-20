@@ -61,11 +61,11 @@
         <section id="live-queue-card" class="rounded-[20px] bg-white border border-[var(--border-hairline)] shadow-card p-5">
             <div class="flex items-center justify-between">
                 <h2 class="text-xs font-semibold uppercase tracking-widest text-[var(--ink-500)]">{{ __('Live Queue') }}</h2>
-                <span id="lq-dot" class="h-2.5 w-2.5 rounded-full bg-[var(--amber-400)]"></span>
+                <span id="lq-dot" class="h-2.5 w-2.5 rounded-full bg-[var(--amber-400)]" title="{{ __('Live connection status') }}" aria-label="{{ __('Live connection status') }}"></span>
             </div>
             <p id="lq-clinic" class="mt-1 text-sm font-semibold text-[var(--ink-900)]">—</p>
 
-            <div class="mt-4 grid grid-cols-3 gap-3 text-center">
+            <div class="mt-4 grid grid-cols-3 gap-3 text-center" aria-live="polite">
                 <div class="rounded-[16px] p-3" style="background:#E3F8F2;">
                     <div id="lq-count-waiting" class="text-2xl font-extrabold tabular-nums leading-none text-[var(--teal-700)]">—</div>
                     <div class="mt-1.5 text-[10px] font-semibold uppercase tracking-wide text-[var(--teal-700)]/80">{{ __('Waiting') }}</div>
@@ -126,29 +126,31 @@
             </div>
 
             {{-- Error box (what happened → what it means → what to do) --}}
-            <div id="error-box" class="hidden rounded-[16px] bg-[#FDECEB] border border-[#F87171]/40 px-4 py-3 text-sm text-[#B91C1C]"></div>
+            <div id="error-box" class="hidden rounded-[16px] bg-[#FDECEB] border border-[#F87171]/40 px-4 py-3 text-sm text-[#B91C1C]" role="alert"></div>
 
-            {{-- Viva demo GPS source (always available) --}}
-            <div class="rounded-[16px] border border-dashed border-[var(--border-strong)] bg-[var(--surface-subtle)]/60 px-4 py-3">
-                <p class="text-[11px] font-semibold uppercase tracking-widest text-[var(--ink-500)]">{{ __('Viva Demo GPS Toggle') }}</p>
+            {{-- Viva demo GPS source (visible only in demo mode) --}}
+            @if (config('app.demo_mode'))
+                <div class="rounded-[16px] border border-dashed border-[var(--border-strong)] bg-[var(--surface-subtle)]/60 px-4 py-3">
+                    <p class="text-[11px] font-semibold uppercase tracking-widest text-[var(--ink-500)]">{{ __('Viva Demo GPS Toggle') }}</p>
                 <div class="mt-2 grid grid-cols-2 gap-2">
-                    <button type="button" @click="setGpsSource('real')"
+                    <button type="button" @click="setGpsSource('real')" :aria-pressed="gpsSource === 'real'"
                             :class="gpsSource === 'real' ? 'bg-[var(--ink-900)] text-white' : 'bg-white text-[var(--slate-600)] border border-[var(--border-hairline)]'"
                             class="rounded-full px-3 py-2.5 text-xs font-semibold transition">{{ __('Real Device GPS') }}</button>
-                    <button type="button" @click="setGpsSource('hospital')"
+                    <button type="button" @click="setGpsSource('hospital')" :aria-pressed="gpsSource === 'hospital'"
                             :class="gpsSource === 'hospital' ? 'bg-[var(--ink-900)] text-white' : 'bg-[var(--teal-50)] text-[var(--teal-700)]'"
                             class="rounded-full px-3 py-2.5 text-xs font-semibold transition">{{ __('Jasin Hospital') }}</button>
-                    <button type="button" @click="setGpsSource('2800')"
+                    <button type="button" @click="setGpsSource('2800')" :aria-pressed="gpsSource === '2800'"
                             :class="gpsSource === '2800' ? 'bg-[var(--ink-900)] text-white' : 'bg-[var(--teal-50)] text-[var(--teal-700)]'"
                             class="rounded-full px-3 py-2.5 text-xs font-semibold transition">{{ __('Simulated 2.8 km') }}</button>
-                    <button type="button" @click="setGpsSource('45')"
+                    <button type="button" @click="setGpsSource('45')" :aria-pressed="gpsSource === '45'"
                             :class="gpsSource === '45' ? 'bg-[var(--ink-900)] text-white' : 'bg-[var(--teal-50)] text-[var(--teal-700)]'"
                             class="rounded-full px-3 py-2.5 text-xs font-semibold transition">{{ __('Simulated 45 m') }}</button>
-                    <button type="button" @click="setGpsSource('6500')"
+                    <button type="button" @click="setGpsSource('6500')" :aria-pressed="gpsSource === '6500'"
                             :class="gpsSource === '6500' ? 'bg-[#B91C1C] text-white' : 'bg-[#FDECEB] text-[#B91C1C]'"
                             class="rounded-full px-3 py-2.5 text-xs font-semibold transition col-span-2">{{ __('Simulated 6.5 km') }}</button>
                 </div>
             </div>
+            @endif
 
             <button type="submit" id="draw-button"
                     class="w-full inline-flex items-center justify-center gap-2 h-14 rounded-full bg-[var(--ink-900)] px-6 text-base font-semibold text-white hover:bg-[var(--ink-800)] focus:outline-none focus-visible:shadow-[var(--ring-focus)] transition disabled:opacity-50 disabled:cursor-not-allowed">

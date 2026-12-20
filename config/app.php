@@ -123,4 +123,17 @@ return [
         'store' => env('APP_MAINTENANCE_STORE', 'database'),
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Demo Mode
+    |--------------------------------------------------------------------------
+    |
+    | Viva / training controls: the GPS simulator presets on the patient PWA,
+    | the staff simulator button, and the Demo Check-In button are demo
+    | affordances. Set APP_DEMO_MODE=false in production to hide them.
+    |
+    */
+
+    'demo_mode' => env('APP_DEMO_MODE', true),
+
 ];

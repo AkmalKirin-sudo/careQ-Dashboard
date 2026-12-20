@@ -120,6 +120,11 @@ window.patientDraw = (isDemo) => ({
     setGpsSource(source) {
         this.gpsSource = source;
         window.__careqGpsSource = source;
+
+        // Switching the GPS source invalidates any prior error message
+        // (e.g. a stale "6.5 km out of range" banner from an earlier
+        // attempt) — review finding #6.
+        document.getElementById('error-box')?.classList.add('hidden');
     },
 
     showGpsStatus() {
@@ -941,10 +946,15 @@ if (ticketPage) {
 
             gpsButtons.forEach((b) => {
                 const active = b === button;
+
                 b.className = `rounded-full px-3 py-2 text-xs font-semibold transition ${
                     active ? 'bg-careq-900 text-white' : 'bg-careq-100 text-careq-900'
                 }`;
+                b.setAttribute('aria-pressed', active ? 'true' : 'false');
             });
+
+            // Switching the GPS source invalidates a prior error banner.
+            document.getElementById('error-box')?.classList.add('hidden');
         });
     });
 

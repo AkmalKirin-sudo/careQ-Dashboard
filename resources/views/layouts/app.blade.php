@@ -41,40 +41,53 @@
                         ['route' => 'dashboard', 'active' => request()->routeIs('dashboard'), 'label' => __('Queue'), 'title' => __('Queue Control')],
                         ['route' => 'queue.logs', 'active' => request()->routeIs('queue.logs'), 'label' => __('Logs'), 'title' => __('Audit Logs')],
                     ];
+
+                    // Admin-only management surface (RBAC separation).
+                    if (auth()->user()->role?->value === 'admin') {
+                        $navItems[] = ['route' => 'admin.settings', 'active' => request()->routeIs('admin.settings'), 'label' => __('Admin'), 'title' => __('Clinic Settings')];
+                    }
                 @endphp
 
                 @foreach ($navItems as $item)
                     <a href="{{ route($item['route']) }}"
                        title="{{ $item['title'] }}"
                        aria-label="{{ $item['title'] }}"
-                       class="group flex flex-col items-center gap-1 py-1"
-                       @if ($item['active']) aria-current="page" @endif>
+                       aria-current="{{ $item['active'] ? 'page' : 'false' }}"
+                       class="group flex flex-col items-center gap-1 py-1">
                         <span class="flex h-11 w-11 items-center justify-center rounded-full transition
                                      {{ $item['active'] ? 'bg-white' : 'group-hover:bg-white/8' }}">
                             @if ($item['route'] === 'dashboard')
                                 <svg class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24" aria-hidden="true"
-                                     {{ $item['active'] ? 'style="color:var(--teal-700)"' : 'style="color:var(--slate-400)"' }}>
+                                     style="color: {{ $item['active'] ? 'var(--teal-700)' : '#CBD5E1' }}">
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h10M4 18h7"/>
                                     <circle cx="18" cy="16.5" r="3"/>
                                 </svg>
-                            @else
+                            @elseif ($item['route'] === 'queue.logs')
                                 <svg class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24" aria-hidden="true"
-                                     {{ $item['active'] ? 'style="color:var(--teal-700)"' : 'style="color:var(--slate-400)"' }}>
+                                     style="color: {{ $item['active'] ? 'var(--teal-700)' : '#CBD5E1' }}">
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M14 3v5h5M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8l-5-5z"/>
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M9 13h6M9 17h4"/>
                                 </svg>
+                            @else
+                                <svg class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24" aria-hidden="true"
+                                     style="color: {{ $item['active'] ? 'var(--teal-700)' : '#CBD5E1' }}">
+                                    <circle cx="12" cy="12" r="3"/>
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 11-4 0v-.09a1.65 1.65 0 00-1-1.51 1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 110-4h.09a1.65 1.65 0 001.51-1 1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06a1.65 1.65 0 001.82.33h0a1.65 1.65 0 001-1.51V3a2 2 0 114 0v.09a1.65 1.65 0 001 1.51h0a1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82v0a1.65 1.65 0 001.51 1H21a2 2 0 110 4h-.09a1.65 1.65 0 00-1.51 1z"/>
+                                </svg>
                             @endif
                         </span>
-                        <span class="text-[10px] font-semibold {{ $item['active'] ? 'text-white' : 'text-[var(--slate-400)]' }}">{{ $item['label'] }}</span>
+                        <span class="text-[10px] font-semibold {{ $item['active'] ? 'text-white' : 'text-slate-300' }}">{{ $item['label'] }}</span>
                     </a>
                 @endforeach
 
                 <span class="flex-1"></span>
 
-                {{-- User avatar + logout pinned to the bottom (DESIGN.md §7.1) --}}
-                <span class="flex h-11 w-11 items-center justify-center rounded-full bg-white/10 text-[12px] font-bold text-white" title="{{ Auth::user()->name }}">
-                    {{ strtoupper(mb_substr(Auth::user()->name, 0, 2)) }}
-                </span>
+                {{-- User avatar (opens Profile) + logout pinned to the bottom (DESIGN.md §7.1) --}}
+                <a href="{{ route('profile.edit') }}" title="{{ __('Profile') }} — {{ auth()->user()->name }}"
+                   aria-label="{{ __('Profile') }} — {{ auth()->user()->name }}"
+                   class="flex h-11 w-11 items-center justify-center rounded-full bg-white/10 text-[12px] font-bold text-white hover:bg-white/20 transition">
+                    {{ strtoupper(mb_substr(auth()->user()->name, 0, 2)) }}
+                </a>
                 <form method="POST" action="{{ route('logout') }}">
                     @csrf
                     <button type="submit" title="{{ __('Log Out') }}" aria-label="{{ __('Log Out') }}"
@@ -105,7 +118,7 @@
                                 <button type="submit" class="text-xs font-semibold text-[var(--slate-500)]">{{ __('Log Out') }}</button>
                             </form>
                         </nav>
-                        <div class="h-16 px-4 sm:px-6 flex items-center gap-4">
+                        <div class="min-h-16 py-3 px-4 sm:px-6 flex items-center gap-4">
                             {{ $header }}
                         </div>
                     </header>

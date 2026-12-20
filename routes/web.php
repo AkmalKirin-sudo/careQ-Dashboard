@@ -37,6 +37,10 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/queue/tickets/{ticket}/check-in', [StaffDashboardController::class, 'checkIn'])
         ->name('queue.tickets.check-in');
 
+    Route::get('/admin/settings', [StaffDashboardController::class, 'settings'])
+        ->middleware(['auth', 'verified'])
+        ->name('admin.settings');
+
     Route::post('/queue/walk-in', [StaffDashboardController::class, 'walkIn'])
         ->name('queue.walk-in');
 

@@ -2,9 +2,9 @@
     <x-slot name="header">
         <div class="w-full">
             <p class="text-xs font-semibold uppercase tracking-widest text-teal-600">{{ now()->translatedFormat('l, d F Y') }}</p>
-            <h2 class="mt-1 font-extrabold text-2xl text-careq-900 leading-tight">
+            <h1 class="mt-1 font-extrabold text-2xl text-careq-900 leading-tight">
                 {{ __('Queue Audit Log') }} — {{ $clinic->name }}
-            </h2>
+            </h1>
         </div>
     </x-slot>
 
@@ -96,7 +96,7 @@
                                 <td colspan="6" class="py-12 text-center text-sm text-gray-400">
                                     {{ $search
                                         ? __('No log entries match ":search".', ['search' => $search])
-                                        : __('No log entries yet.') }}
+                                        : ($event === 'void' ? __('No voided tickets in the audit trail.') : __('No log entries yet.')) }}
                                 </td>
                             </tr>
                         @endforelse

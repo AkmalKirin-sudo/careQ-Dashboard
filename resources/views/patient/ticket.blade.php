@@ -89,9 +89,10 @@
                 </div>
             </section>
 
-            {{-- Viva demo GPS source (always available) --}}
-            <div class="rounded-[16px] border border-dashed border-[var(--border-strong)] bg-[var(--surface-subtle)]/60 px-4 py-3">
-                <p class="text-[11px] font-semibold uppercase tracking-widest text-[var(--ink-500)]">{{ __('Viva Demo GPS Toggle') }}</p>
+            {{-- Viva demo GPS source (visible only in demo mode) --}}
+            @if (config('app.demo_mode'))
+                <div class="rounded-[16px] border border-dashed border-[var(--border-strong)] bg-[var(--surface-subtle)]/60 px-4 py-3">
+                    <p class="text-[11px] font-semibold uppercase tracking-widest text-[var(--ink-500)]">{{ __('Viva Demo GPS Toggle') }}</p>
                 <div class="mt-2 grid grid-cols-2 gap-2" id="demo-gps-toggle">
                     <button type="button" data-gps="real"
                             class="rounded-full px-3 py-2.5 text-xs font-semibold">{{ __('Real Device GPS') }}</button>
@@ -105,6 +106,7 @@
                             class="rounded-full px-3 py-2.5 text-xs font-semibold col-span-2">{{ __('Simulated 6.5 km') }}</button>
                 </div>
             </div>
+            @endif
 
             {{-- Queue progress metrics (skeletons until live data arrives) --}}
             <section id="metrics" class="grid grid-cols-3 gap-3">
@@ -137,11 +139,13 @@
                         class="w-full inline-flex items-center justify-center gap-2 h-14 rounded-full bg-[var(--ink-900)] px-6 text-base font-semibold text-white hover:bg-[var(--ink-800)] focus:outline-none focus-visible:shadow-[var(--ring-focus)] transition disabled:opacity-50 disabled:cursor-not-allowed">
                     {{ __("I Have Arrived — Check In (Within 100m)") }}
                 </button>
-                <p id="checkin-status" class="hidden rounded-[16px] px-4 py-3 text-sm"></p>
-                <button type="button" id="demo-checkin-button"
-                        class="w-full inline-flex items-center justify-center gap-2 h-12 rounded-full bg-[var(--surface-subtle)] px-6 text-sm font-semibold text-[var(--ink-900)] hover:bg-[#E6F1EE] transition">
-                    {{ __('Demo Check-In (Skip GPS)') }}
-                </button>
+                <p id="checkin-status" class="hidden rounded-[16px] px-4 py-3 text-sm" role="alert"></p>
+                @if (config('app.demo_mode'))
+                    <button type="button" id="demo-checkin-button"
+                            class="w-full inline-flex items-center justify-center gap-2 h-12 rounded-full bg-[var(--surface-subtle)] px-6 text-sm font-semibold text-[var(--ink-900)] hover:bg-[#E6F1EE] transition">
+                        {{ __('Demo Check-In (Skip GPS)') }}
+                    </button>
+                @endif
             </section>
 
             {{-- Room-call alert: full-card transformation (DESIGN.md §9.3) --}}

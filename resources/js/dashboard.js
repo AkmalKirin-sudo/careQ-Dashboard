@@ -279,10 +279,11 @@ function renderTickets() {
 
         if (emptyNote) {
             const hasTicketsInState = state.tickets.some((ticket) => ticket.state === stateKey);
+            const friendlyLabel = STATE_META[stateKey]?.label ?? stateKey;
 
             emptyNote.textContent = hasTicketsInState && query
                 ? `No tickets match "${searchQueries[stateKey].trim()}".`
-                : `No ${stateKey} tickets right now.`;
+                : `No ${friendlyLabel.toLowerCase()} patients right now.`;
             emptyNote.classList.toggle('hidden', tickets.length > 0);
         }
     }
@@ -671,9 +672,14 @@ function updateMohRing() {
     }
 
     const stateEl = document.getElementById('moh-state');
-    const captions = { good: ['Good', '#E3F8F2', '#0F766E'], watch: ['Watch', '#FEF3C7', '#92400E'], act: ['Action needed', '#FDECEB', '#B91C1C'] };
+    const captions = {
+        none: ['No data yet', '#F1F5F9', '#475569'],
+        good: ['Good', '#E3F8F2', '#0F766E'],
+        watch: ['Watch', '#FEF3C7', '#92400E'],
+        act: ['Action needed', '#FDECEB', '#B91C1C'],
+    };
     const [label, bg, fg] = meanWait === null
-        ? captions.good
+        ? captions.none
         : (meanWait <= config.mohTarget * 0.5 ? captions.good : (meanWait <= config.mohTarget ? captions.watch : captions.act));
 
     if (stateEl) {
@@ -763,7 +769,8 @@ async function triggerAction(button) {
     }
 
     if (action === 'walk-in') {
-        return registerWalkIn(button);
+        openWalkInModal();
+        return;
     }
 
     const endpoint = ACTION_ENDPOINTS[action];
@@ -856,36 +863,126 @@ function body_room_id_for(id) {
 
 /**
  * Walk-in registration: a patient arrives at the counter without the
- * app. Staff enters their details; the system issues a ticket from the
- * SAME atomic sequence as online draws and checks it in immediately —
- * physical presence is attested by staff (audit-logged), never by
- * faked GPS flags.
+ * app. Staff opens an accessible modal (never window.prompt — it
+ * blocks the UI thread and carries no dialog semantics); the system
+ * issues a ticket from the SAME atomic sequence as online draws and
+ * checks it in immediately — physical presence is attested by staff
+ * (audit-logged), never by faked GPS flags.
  */
-async function registerWalkIn(button) {
-    const name = window.prompt('Walk-in patient name:');
+const WALKIN_MODAL_IDS = ['walkin-cancel', 'walkin-submit', 'walkin-name', 'walkin-phone'];
 
-    if (!name || !name.trim()) {
+function openWalkInModal() {
+    const modal = document.getElementById('walkin-modal');
+
+    if (!modal) {
         return;
     }
 
-    const phone = window.prompt('Phone number (optional — leave empty to skip):') ?? '';
+    document.getElementById('walkin-error')?.classList.add('hidden');
+    document.getElementById('walkin-form')?.reset();
+    modal.classList.remove('hidden');
+    document.getElementById('walkin-name')?.focus();
+}
 
-    await withSpinner(button, async () => {
+function closeWalkInModal() {
+    document.getElementById('walkin-modal')?.classList.add('hidden');
+}
+
+async function submitWalkIn() {
+    const name = document.getElementById('walkin-name')?.value?.trim() ?? '';
+    const phone = document.getElementById('walkin-phone')?.value?.trim() ?? '';
+    const errorEl = document.getElementById('walkin-error');
+    const submit = document.getElementById('walkin-submit');
+
+    if (name === '') {
+        if (errorEl) {
+            errorEl.textContent = 'Please enter the patient\u2019s full name before registering.';
+            errorEl.classList.remove('hidden');
+        }
+
+        document.getElementById('walkin-name')?.focus();
+
+        return;
+    }
+
+    if (submit) {
+        submit.disabled = true;
+    }
+
+    try {
         const response = await postJson(ACTION_ENDPOINTS['walk-in'].url(), {
-            patient_name: name.trim(),
-            patient_phone: phone.trim() || null,
+            patient_name: name,
+            patient_phone: phone || null,
         });
 
         const payload = await response.json().catch(() => ({}));
 
         if (!response.ok) {
-            toast(payload.message ?? `Request failed (${response.status})`, 'error');
+            if (errorEl) {
+                errorEl.textContent = payload.message ?? `Request failed (${response.status})`;
+                errorEl.classList.remove('hidden');
+            }
 
             return;
         }
 
         toast(payload.message ?? 'Walk-in registered');
+        closeWalkInModal();
         await refresh();
+    } catch (error) {
+        if (errorEl) {
+            errorEl.textContent = 'Network error — is the server running?';
+            errorEl.classList.remove('hidden');
+        }
+    } finally {
+        if (submit) {
+            submit.disabled = false;
+        }
+    }
+}
+
+function bindWalkInModal() {
+    const modal = document.getElementById('walkin-modal');
+
+    if (!modal || modal.dataset.bound) {
+        return;
+    }
+
+    modal.dataset.bound = 'true';
+
+    modal.querySelector('#walkin-cancel')?.addEventListener('click', closeWalkInModal);
+    document.getElementById('walkin-backdrop')?.addEventListener('click', closeWalkInModal);
+    document.getElementById('walkin-form')?.addEventListener('submit', (event) => {
+        event.preventDefault();
+        submitWalkIn();
+    });
+
+    document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && !modal.classList.contains('hidden')) {
+            closeWalkInModal();
+        }
+
+        // Basic focus trap: keep Tab inside the dialog while open.
+        if (event.key === 'Tab' && !modal.classList.contains('hidden')) {
+            const focusables = WALKIN_MODAL_IDS
+                .map((id) => document.getElementById(id))
+                .filter((el) => el && !el.disabled);
+
+            if (focusables.length === 0) {
+                return;
+            }
+
+            const first = focusables[0];
+            const last = focusables[focusables.length - 1];
+
+            if (event.shiftKey && document.activeElement === first) {
+                event.preventDefault();
+                last.focus();
+            } else if (!event.shiftKey && document.activeElement === last) {
+                event.preventDefault();
+                first.focus();
+            }
+        }
     });
 }
 
@@ -1104,4 +1201,5 @@ setInterval(() => {
 renderKpis();
 renderTickets();
 bindSearchInputs();
+bindWalkInModal();
 touchLastUpdated();

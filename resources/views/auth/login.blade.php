@@ -1,4 +1,8 @@
 <x-guest-layout>
+    <x-slot name="title">
+        {{ __('Log in — CareQ') }}
+    </x-slot>
+
     <!-- Session Status -->
     <x-auth-session-status class="mb-4" :status="session('status')" />
 
@@ -25,7 +29,7 @@
             <x-text-input id="password" class="block mt-1.5 w-full"
                             type="password"
                             name="password"
-                            required autocomplete="current-password" placeholder="••••••••" />
+                            required autocomplete="current-password" placeholder="Password" />
 
             <x-input-error :messages="$errors->get('password')" class="mt-2" />
         </div>
@@ -49,10 +53,6 @@
                         {{ __('Forgot your password?') }}
                     </a>
                 @endif
-
-                <a class="text-sm text-gray-500 hover:text-careq-900 rounded-md focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-careq-500" href="{{ route('register') }}">
-                    {{ __('Need an account?') }}
-                </a>
             </div>
         </div>
     </form>
