@@ -26,7 +26,7 @@
                 </div>
                 <div class="rounded-[16px] bg-[var(--surface-subtle)] p-2.5">
                     <div id="bs-scheduled" class="text-lg font-bold tabular-nums leading-none text-[var(--ink-900)]">—</div>
-                    <div class="mt-1 text-[10px] font-semibold uppercase tracking-wide text-[var(--ink-500)]">{{ __('En route') }}</div>
+                    <div class="mt-1 text-[10px] font-semibold uppercase tracking-wide text-[var(--ink-500)]">{{ __('Off-Site') }}</div>
                 </div>
                 <div class="rounded-[16px] bg-[var(--surface-subtle)] p-2.5">
                     <div id="bs-wait" class="text-lg font-bold tabular-nums leading-none text-[var(--ink-900)]">—</div>
