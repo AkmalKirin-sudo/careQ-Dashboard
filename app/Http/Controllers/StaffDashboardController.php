@@ -10,6 +10,7 @@ use App\Models\ConsultationRoom;
 use App\Models\Patient;
 use App\Models\QueueTicket;
 use App\Models\TicketStateLog;
+use App\Models\User;
 use App\Services\QueueStateMachineService;
 use Carbon\CarbonInterface;
 use Illuminate\Contracts\Database\Eloquent\Builder;
