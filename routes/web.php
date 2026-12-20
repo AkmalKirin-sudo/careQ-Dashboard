@@ -1,6 +1,5 @@
 <?php
 
-use App\Http\Controllers\PatientPwaController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\StaffDashboardController;
 use Illuminate\Http\Request;
@@ -13,13 +12,14 @@ require __DIR__.'/patient.php';
 // careq-ticket.* host is a lightweight redirector: its instance may be
 // provisioned far from the database (Wasmer Hobby plan offers no
 // region control), so it must never touch the DB on the redirect path.
+// The fast instance's root redirects to /queue (the canonical PWA URL)
+// — a bare 302 keeps the deployment health check light and reliable.
 Route::get('/', function (Request $request) {
     if (str_contains($request->host(), 'ticket')) {
         return redirect()->away('https://careq-dashboard.wasmer.app/queue');
     }
 
-    // Patient PWA at the root of the fast instance; staff use /dashboard.
-    return app(PatientPwaController::class)->drawForm($request);
+    return redirect()->route('patient.queue');
 })->name('entry');
 
 // Redirector catch-all for the careq-ticket host: every unmatched path

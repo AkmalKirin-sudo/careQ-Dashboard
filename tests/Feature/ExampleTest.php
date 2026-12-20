@@ -9,11 +9,10 @@ class ExampleTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_the_root_serves_the_patient_pwa_draw_page(): void
+    public function test_the_root_redirects_to_the_patient_pwa(): void
     {
         $response = $this->get('/');
 
-        $response->assertOk();
-        $response->assertSee('CareQ Virtual Queue');
+        $response->assertRedirect(route('patient.queue'));
     }
 }
