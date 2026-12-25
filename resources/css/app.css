@@ -167,6 +167,191 @@ select.careq-select {
     padding-right: 28px;
 }
 
+/* ------------------------------------------------------------------ */
+/* Dr. Bear redesign components (design (1).md)                        */
+/* ------------------------------------------------------------------ */
+
+/* Speech bubble: Dr. Bear + message, aria-live so changes are read. */
+.bear-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+}
+
+.bear-row .bear-img {
+    width: 72px;
+    height: 79px;
+    flex-shrink: 0;
+}
+
+@media (min-height: 780px) {
+    .bear-row .bear-img {
+        width: 96px;
+        height: 106px;
+    }
+}
+
+.bear-bubble {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    background: var(--surface-subtle);
+    border: 1px solid var(--border-hairline);
+    border-radius: 16px;
+    padding: 12px 14px;
+}
+
+.bear-bubble::before {
+    content: "";
+    position: absolute;
+    left: -7px;
+    top: 18px;
+    width: 12px;
+    height: 12px;
+    background: var(--surface-subtle);
+    border-left: 1px solid var(--border-hairline);
+    border-bottom: 1px solid var(--border-hairline);
+    transform: rotate(45deg);
+}
+
+.bear-bubble h1 {
+    font-size: 18px;
+    line-height: 22px;
+    font-weight: 700;
+    color: var(--ink-900);
+    margin: 0;
+}
+
+.bear-bubble p {
+    margin: 3px 0 0;
+    font-size: 13px;
+    line-height: 16px;
+    font-weight: 400;
+    color: #5F6E84;
+}
+
+/* Bottom sheet: full queue details / GPS demo / QR. */
+.sheet-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    background: rgba(24, 33, 45, 0.4);
+}
+
+.sheet {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 61;
+    max-height: 82vh;
+    overflow-y: auto;
+    background: #FFFFFF;
+    border-radius: 28px 28px 0 0;
+    padding: 10px 16px calc(20px + env(safe-area-inset-bottom));
+}
+
+.sheet-handle {
+    width: 44px;
+    height: 5px;
+    border-radius: 9999px;
+    background: var(--border-hairline);
+    margin: 4px auto 12px;
+}
+
+.sheet-close {
+    position: absolute;
+    top: 14px;
+    right: 14px;
+    width: 36px;
+    height: 36px;
+    border-radius: 9999px;
+    background: var(--surface-subtle);
+    color: #5F6E84;
+    font-size: 15px;
+    font-weight: 700;
+    border: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+/* Sticky action bar: navy CTA + privacy note pinned to the viewport
+   bottom; becomes static while the keyboard is open so it never
+   covers the inputs. */
+.sticky-bar {
+    position: sticky;
+    bottom: 0;
+    z-index: 20;
+    margin: 8px -16px 0;
+    padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+    background: #FFFFFF;
+    border-top: 1px solid var(--border-hairline);
+}
+
+.sticky-bar.keyboard-open {
+    position: static;
+}
+
+/* Collapsed viva demo pill (36 px visible, 44 px tap target). */
+.demo-pill {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 44px;
+    padding: 4px 14px;
+    border-radius: 9999px;
+    border: 1px dashed var(--border-strong);
+    background: var(--surface-subtle);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    color: #5F6E84;
+    text-transform: uppercase;
+    width: 100%;
+}
+
+.demo-pill .demo-mode {
+    color: var(--ink-900);
+    text-transform: none;
+    letter-spacing: 0;
+    font-size: 12px;
+}
+
+/* Room call card (In Consultation). */
+.room-card {
+    background: linear-gradient(135deg, #065F46, #047857);
+    border-radius: 20px;
+    padding: 18px;
+    text-align: center;
+    color: #FFFFFF;
+}
+
+.room-card .room-number {
+    font-size: 26px;
+    line-height: 32px;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+}
+
+/* Compact ticket strip (consultation / completed screens). */
+.compact-ticket {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    background: #FFFFFF;
+    border: 1px solid var(--border-hairline);
+    border-radius: 16px;
+    padding: 12px 14px;
+}
+
+/* Hourly crowd chart bars: 4 px minimum height (design (1).md §4.2). */
+.crowd-bar {
+    min-height: 4px;
+}
+
 @media (prefers-reduced-motion: reduce) {
     *,
     *::before,

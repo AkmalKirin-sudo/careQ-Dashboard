@@ -258,7 +258,16 @@ class DepartureAlertAndBusynessTest extends TestCase
         $this->assertCount(10, $payload['hourly_arrivals']);
         $this->assertSame('08:00', $payload['hourly_arrivals'][0]['hour']);
         $this->assertSame('17:00', $payload['hourly_arrivals'][9]['hour']);
-        $this->assertContains(true, array_column($payload['hourly_arrivals'], 'is_current'));
+
+        // A bar is flagged "current" only while the clinic is open
+        // (08:00–17:00 Malaysia time) — the assertion follows the clock.
+        $currentLocalHour = now()->timezone('Asia/Kuala_Lumpur')->hour;
+
+        if ($currentLocalHour >= 8 && $currentLocalHour <= 17) {
+            $this->assertContains(true, array_column($payload['hourly_arrivals'], 'is_current'));
+        } else {
+            $this->assertNotContains(true, array_column($payload['hourly_arrivals'], 'is_current'));
+        }
 
         // Zero PII: no patient identifiers anywhere in the response.
         $raw = $response->getContent();

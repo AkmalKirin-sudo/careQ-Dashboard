@@ -106,6 +106,115 @@ function toast(message, kind = 'info') {
 
 const drawPage = document.getElementById('draw-form');
 
+/* ------------------------------------------------------------------ */
+/* Dr. Bear speech bubble helpers (design (1).md §4.1)                 */
+/* ------------------------------------------------------------------ */
+
+const BUBBLE_DEFAULT = {
+    title: 'CareQ Virtual Queue',
+    text: 'Draw a virtual ticket from within the clinic\'s outer perimeter, then check in when you arrive.',
+};
+
+const setBubble = (title, text) => {
+    const titleEl = document.getElementById('bubble-title');
+    const textEl = document.getElementById('bubble-text');
+
+    if (title && titleEl) {
+        titleEl.textContent = title;
+    }
+
+    if (text && textEl) {
+        textEl.textContent = text;
+    }
+};
+
+const resetBubble = () => {
+    const titleEl = document.getElementById('bubble-title');
+    const textEl = document.getElementById('bubble-text');
+
+    if (titleEl) {
+        titleEl.textContent = BUBBLE_DEFAULT.title;
+    }
+
+    if (textEl) {
+        textEl.textContent = BUBBLE_DEFAULT.text;
+    }
+};
+
+/* ------------------------------------------------------------------ */
+/* Bottom sheets (design (1).md §4/§8): backdrop, Escape, focus return */
+/* ------------------------------------------------------------------ */
+
+const openSheet = (name) => {
+    const sheet = document.getElementById(`sheet-${name}`);
+    const trigger = document.querySelector(`[data-sheet-open="${name}"]`);
+
+    if (!sheet || sheet.classList.contains('open')) {
+        return;
+    }
+
+    sheet.classList.remove('hidden');
+    sheet.classList.add('open');
+    sheet.dataset.opener = trigger?.id ?? '';
+    sheet.querySelector('.sheet-close')?.focus();
+};
+
+const closeSheet = (sheet) => {
+    if (!sheet) {
+        return;
+    }
+
+    sheet.classList.add('hidden');
+    sheet.classList.remove('open');
+
+    // Return focus to the trigger (accessibility).
+    const opener = document.getElementById(sheet.dataset.opener ?? '');
+    opener?.focus();
+};
+
+const bindSheets = () => {
+    document.querySelectorAll('[data-sheet-open]').forEach((trigger) => {
+        trigger.addEventListener('click', () => openSheet(trigger.dataset.sheetOpen));
+    });
+
+    document.querySelectorAll('[id^="sheet-"]').forEach((sheet) => {
+        sheet.querySelectorAll('[data-sheet-close]').forEach((closer) => {
+            closer.addEventListener('click', () => closeSheet(sheet));
+        });
+    });
+
+    document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') {
+            document.querySelectorAll('[id^="sheet-"].open').forEach(closeSheet);
+        }
+    });
+};
+
+/* ------------------------------------------------------------------ */
+/* Sticky action bar: release it while the keyboard is open so it      */
+/* never covers the inputs (design (1).md §4.5).                       */
+/* ------------------------------------------------------------------ */
+
+const bindStickyBarKeyboard = () => {
+    const bar = document.querySelector('.sticky-bar');
+
+    if (!bar) {
+        return;
+    }
+
+    document.addEventListener('focusin', (event) => {
+        if (event.target.matches('input, select, textarea')) {
+            bar.classList.add('keyboard-open');
+        }
+    });
+
+    document.addEventListener('focusout', (event) => {
+        if (event.target.matches('input, select, textarea')) {
+            bar.classList.remove('keyboard-open');
+        }
+    });
+};
+
 // Extended Alpine component: overrides the base patientDraw() declared
 // in the page's inline script (must be defined before Alpine starts).
 window.patientDraw = (isDemo) => ({
@@ -122,13 +231,14 @@ window.patientDraw = (isDemo) => ({
         window.__careqGpsSource = source;
 
         // Switching the GPS source invalidates any prior error message
-        // (e.g. a stale "6.5 km out of range" banner from an earlier
-        // attempt) — review finding #6.
+        // and resets Dr. Bear's bubble to the welcome copy.
         document.getElementById('error-box')?.classList.add('hidden');
+        resetBubble();
     },
 
     showGpsStatus() {
         document.getElementById('gps-status')?.classList.remove('hidden');
+        setBubble(null, 'Checking where you are…');
     },
 
     hideGpsStatus() {
@@ -141,10 +251,14 @@ window.patientDraw = (isDemo) => ({
         if (box) {
             box.textContent = message;
         }
+
+        // Dr. Bear explains the problem in his bubble (design (1).md §5).
+        setBubble('Hmm…', message);
     },
 
     hideError() {
         document.getElementById('error-box')?.classList.add('hidden');
+        resetBubble();
     },
 
     async requestCoordinates() {
@@ -271,23 +385,41 @@ if (drawPage) {
 
     const renderLiveQueue = (data) => {
         document.getElementById('lq-clinic').textContent = data.clinic_name;
-        document.getElementById('lq-count-waiting').textContent = data.counts.waiting;
         document.getElementById('lq-count-engaged').textContent = data.counts.engaged;
-        document.getElementById('lq-count-scheduled').textContent = data.counts.scheduled;
 
-        const serving = document.getElementById('lq-serving');
-        serving.innerHTML = data.serving.length
+        // Now serving / next up: inline on tall screens AND in the sheet.
+        const servingMarkup = data.serving.length
             ? data.serving.map((item) => `
                 <div class="flex items-center justify-between rounded-[14px] bg-[var(--surface-subtle)] px-3 py-2">
                     <span class="font-bold tabular-nums text-[var(--ink-900)]">${escapeHtml(item.ticket_number)}</span>
-                    <span class="text-xs text-[var(--ink-500)]">${escapeHtml(item.room_number ?? '—')}</span>
+                    <span class="text-xs text-[#5F6E84]">${escapeHtml(item.room_number ?? '—')}</span>
                 </div>`).join('')
-            : '<div class="text-[var(--ink-500)] text-xs py-1">Nobody is in a consultation room right now.</div>';
+            : '<div class="text-[#5F6E84] text-xs py-1">Nobody is in a consultation room right now.</div>';
 
-        const nextUp = document.getElementById('lq-next-up');
-        nextUp.innerHTML = data.next_up.length
+        const nextUpMarkup = data.next_up.length
             ? data.next_up.map((item) => `<span class="inline-block rounded-full bg-[var(--surface-subtle)] px-3 py-1.5 me-1.5 mb-1 text-xs font-semibold tabular-nums text-[var(--ink-900)]">${escapeHtml(item.ticket_number)}</span>`).join('')
-            : '<span class="text-[var(--ink-500)] text-xs">Queue is empty — draw a ticket to be first!</span>';
+            : '<span class="text-[#5F6E84] text-xs">Queue is empty — draw a ticket to be first!</span>';
+
+        const inlineServing = document.getElementById('lq-serving');
+        const inlineNextUp = document.getElementById('lq-next-up');
+        const sheetServing = document.getElementById('sheet-serving');
+        const sheetNextUp = document.getElementById('sheet-next-up');
+
+        if (inlineServing) {
+            inlineServing.innerHTML = servingMarkup;
+        }
+
+        if (inlineNextUp) {
+            inlineNextUp.innerHTML = nextUpMarkup;
+        }
+
+        if (sheetServing) {
+            sheetServing.innerHTML = servingMarkup;
+        }
+
+        if (sheetNextUp) {
+            sheetNextUp.innerHTML = nextUpMarkup;
+        }
     };
 
     /* ---------------- public busyness snapshot ---------------------- */
@@ -322,14 +454,17 @@ if (drawPage) {
         };
         const meta = levels[data.level] ?? levels.quiet;
 
+        // Compact row (first screen) + the sheet badge share the level.
         const pill = document.getElementById('bs-level');
         const dot = document.getElementById('bs-dot');
         const label = document.getElementById('bs-label');
+        const sheetPill = document.getElementById('sheet-bs-label');
+        const sheetDot = document.getElementById('sheet-bs-dot');
         const waiting = document.getElementById('bs-waiting');
         const scheduled = document.getElementById('bs-scheduled');
         const wait = document.getElementById('bs-wait');
+        const sheetWaiting = document.getElementById('sheet-waiting');
         const updated = document.getElementById('bs-updated');
-        const chart = document.getElementById('bs-chart');
 
         if (pill && meta) {
             pill.className = `inline-flex h-7 items-center gap-1.5 rounded-full px-3 text-xs font-bold ${meta.cls}`;
@@ -343,8 +478,20 @@ if (drawPage) {
             label.textContent = meta.label;
         }
 
+        if (sheetPill) {
+            sheetPill.textContent = meta.label;
+        }
+
+        if (sheetDot && meta) {
+            sheetDot.className = `h-2 w-2 rounded-full ${meta.dot}`;
+        }
+
         if (waiting) {
             waiting.textContent = data.waiting_count ?? '—';
+        }
+
+        if (sheetWaiting) {
+            sheetWaiting.textContent = data.waiting_count ?? '—';
         }
 
         if (scheduled) {
@@ -355,8 +502,8 @@ if (drawPage) {
             // Warn when approaching/exceeding the MOH wait target.
             const overTarget = (data.estimated_new_wait_mins ?? 0) >= (data.moh_wait_target_mins ?? 60);
 
-            wait.textContent = `~${data.estimated_new_wait_mins ?? '—'} min`;
-            wait.className = `text-lg font-bold tabular-nums leading-none ${overTarget ? 'text-[#B91C1C]' : 'text-[var(--ink-900)]'}`;
+            wait.textContent = data.estimated_new_wait_mins != null ? `~${data.estimated_new_wait_mins}` : '—';
+            wait.className = `block text-[17px] font-bold tabular-nums leading-5 ${overTarget ? 'text-[#B91C1C]' : 'text-[var(--ink-900)]'}`;
         }
 
         if (updated) {
@@ -365,14 +512,26 @@ if (drawPage) {
                 : '—';
         }
 
+        // Popular-Times chart (sheet): 4 px minimum bar height, hour
+        // labels, and the value on tap via the title attribute.
+        const chart = document.getElementById('bs-chart');
+        const hours = document.getElementById('bs-chart-hours');
+
         if (chart && Array.isArray(data.hourly_arrivals)) {
             const max = Math.max(1, ...data.hourly_arrivals.map((entry) => entry.count));
 
             chart.innerHTML = data.hourly_arrivals.map((entry) => `
-                <span class="flex-1 rounded-t-[4px] ${entry.is_current ? 'bg-[#F49D6E]' : 'bg-[#68C7B8]'}"
-                      style="height: ${Math.max(8, Math.round((entry.count / max) * 100))}%;"
+                <span class="crowd-bar flex-1 rounded-t-[4px] ${entry.is_current ? 'bg-[#F49D6E]' : 'bg-[#68C7B8]'}"
+                      style="height: ${Math.max(4, Math.round((entry.count / max) * 56))}px;"
                       title="${entry.hour} · ${entry.count} arrivals"></span>
             `).join('');
+        }
+
+        if (hours && Array.isArray(data.hourly_arrivals)) {
+            hours.innerHTML = data.hourly_arrivals
+                .filter((_, index) => index % 3 === 0 || index === data.hourly_arrivals.length - 1)
+                .map((entry) => `<span class="flex-1 text-center">${entry.hour.slice(0, 2)}</span>`)
+                .join('');
         }
     };
 
@@ -438,6 +597,8 @@ if (drawPage) {
 
     clinicSelect?.addEventListener('change', refreshBoard);
     refreshBoard();
+    bindSheets();
+    bindStickyBarKeyboard();
 
     // Polling fallback when no WebSocket connection is available.
     setInterval(() => {
@@ -475,13 +636,12 @@ if (ticketPage) {
     let wsConnected = false;
 
     const badge = document.getElementById('state-badge');
-    const dot = document.getElementById('state-dot');
-    const metrics = {
-        ahead: document.getElementById('waiting-ahead'),
-        engaged: document.getElementById('engaged-count'),
-        total: document.getElementById('waiting-total'),
-    };
+    let lastRenderedState = null;
 
+    /**
+     * Stage swap (design (1).md §6): one template, the top card, bubble,
+     * metric layout and action bar change with the FSM stage.
+     */
     const renderState = (state) => {
         const meta = STATE_META[state];
 
@@ -490,17 +650,80 @@ if (ticketPage) {
             badge.className = `text-sm font-bold rounded-full px-3 py-1 ${meta.pill ?? ''}`;
         }
 
-        if (meta && dot) {
-            dot.className = `h-2.5 w-2.5 rounded-full ${meta.dot}`;
-        }
-
         const toggle = (id, visible) => document.getElementById(id)?.classList.toggle('hidden', !visible);
 
-        toggle('checkin-section', state === 'scheduled');
-        toggle('your-turn-overlay', state === 'engaged');
+        // Top card per stage.
+        toggle('ticket-card', ['scheduled', 'waiting'].includes(state));
+        toggle('room-card', state === 'engaged');
         toggle('completed-card', state === 'completed');
         toggle('missed-card', state === 'missed');
-        toggle('qr-section', ['scheduled', 'waiting', 'engaged'].includes(state));
+
+        // Dr. Bear bubble: only the card-less message stages use it.
+        toggle('metrics', state !== 'waiting');
+        toggle('waiting-focus', state === 'waiting');
+        toggle('extras-row', ['scheduled', 'waiting'].includes(state));
+        toggle('more-row', ['engaged', 'completed', 'missed'].includes(state));
+        toggle('checkin-section', state === 'scheduled');
+
+        // Bear pose per stage (design (1).md §5).
+        const poses = {
+            scheduled: '/bear/bear-pin.svg',
+            waiting: '/bear/bear-thumbs.svg',
+            engaged: '/bear/bear-point.svg',
+            completed: '/bear/bear-wave.svg',
+            missed: '/bear/bear-pin.svg',
+        };
+
+        const pose = document.getElementById('bear-pose');
+
+        if (pose && poses[state]) {
+            pose.src = poses[state];
+        }
+
+        // Announce the change and bring the new stage into view.
+        if (lastRenderedState !== null && lastRenderedState !== state) {
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        lastRenderedState = state;
+    };
+
+    /**
+     * Dr. Bear's message per stage (design (1).md §5) — the bubble is
+     * the status channel, so problem states need no extra banner.
+     */
+    const renderBubble = (data) => {
+        const title = document.getElementById('bubble-title');
+        const text = document.getElementById('bubble-text');
+        const bearRow = document.querySelector('.bear-row');
+
+        if (!title || !text) {
+            return;
+        }
+
+        // Room call / completed / missed cards carry their own copy.
+        if (['engaged', 'completed', 'missed'].includes(data.state)) {
+            bearRow?.classList.add('hidden');
+
+            return;
+        }
+
+        bearRow?.classList.remove('hidden');
+
+        if (data.state === 'scheduled') {
+            title.textContent = 'Almost there';
+            text.textContent = 'Get within 100 m of the clinic, then tap check in.';
+        }
+
+        if (data.state === 'waiting') {
+            title.textContent = 'On-Site Ready';
+
+            if ((data.metrics?.waiting_ahead ?? 0) === 0) {
+                text.textContent = 'You\u2019re next! Stay close. Your room number will show here. Feeling worse? Tell the counter staff now.';
+            } else {
+                text.textContent = 'You\u2019re checked in. Your room number will show here. Feeling worse? Tell the counter staff now.';
+            }
+        }
     };
 
     /**
@@ -571,18 +794,19 @@ if (ticketPage) {
         document.getElementById('departure-banner')?.classList.add('hidden');
     };
 
-    const renderGeofence = (flags) => {        const outer = document.getElementById('chip-outer');
+    const renderGeofence = (flags) => {
+        const outer = document.getElementById('chip-outer');
         const inner = document.getElementById('chip-inner');
 
         if (outer) {
-            outer.className = `rounded-[16px] px-3 py-3 text-center text-xs font-semibold ${
+            outer.className = `rounded-[16px] px-3 py-2.5 text-center text-xs font-semibold ${
                 flags.outer ? 'bg-[#E8F4FD] text-[#1D6FA5]' : 'bg-[#FDECEB] text-[#B91C1C]'
             }`;
             outer.textContent = flags.outer ? '5 km Remote Zone ✓' : '5 km Remote Zone — Out of range';
         }
 
         if (inner) {
-            inner.className = `rounded-[16px] px-3 py-3 text-center text-xs font-semibold ${
+            inner.className = `rounded-[16px] px-3 py-2.5 text-center text-xs font-semibold ${
                 flags.inner ? 'bg-[#E3F8F2] text-[#0F766E]' : 'bg-[#FEF3C7] text-[#92400E]'
             }`;
             inner.textContent = flags.inner ? '100 m Check-In ✓ Verified' : '100 m Check-In — Pending';
@@ -590,25 +814,47 @@ if (ticketPage) {
     };
 
     const renderMetrics = (data) => {
-        if (metrics.ahead) {
-            metrics.ahead.textContent = data.metrics.waiting_ahead;
+        const ahead = document.getElementById('waiting-ahead');
+        const engaged = document.getElementById('engaged-count');
+        const total = document.getElementById('waiting-total');
+        const focusAhead = document.getElementById('focus-ahead');
+        const focusEngaged = document.getElementById('focus-engaged');
+        const focusWaiting = document.getElementById('focus-waiting');
+
+        if (ahead) {
+            ahead.textContent = data.metrics.waiting_ahead;
         }
 
-        if (metrics.engaged) {
-            metrics.engaged.textContent = data.metrics.engaged;
+        if (engaged) {
+            engaged.textContent = data.metrics.engaged;
         }
 
-        if (metrics.total) {
-            metrics.total.textContent = data.metrics.waiting_total;
+        if (total) {
+            total.textContent = data.metrics.waiting_total;
+        }
+
+        // Waiting focus layout: "ahead" is the number a waiting patient
+        // checks, so it gets the biggest type (design (1).md §6.2).
+        if (focusAhead) {
+            focusAhead.textContent = data.metrics.waiting_ahead;
+        }
+
+        if (focusEngaged) {
+            focusEngaged.textContent = data.metrics.engaged;
+        }
+
+        if (focusWaiting) {
+            focusWaiting.textContent = data.metrics.waiting_total;
         }
     };
 
     const applyStatus = (data) => {
         renderState(data.state);
+        renderBubble(data);
         renderTravelInfo(data);
         renderDepartureBanner(data);
 
-        // Full-card room-call transformation (DESIGN.md §9.3).
+        // Room call text (the room card is the alert surface).
         const roomEl = document.getElementById('your-turn-room');
 
         if (roomEl) {
@@ -657,6 +903,8 @@ if (ticketPage) {
             return;
         }
 
+        // The QR lives inside the "Reopen on another device" sheet —
+        // only the image needs rendering; the sheet controls visibility.
         QRCode.toDataURL(window.location.origin + `/queue/ticket/${uuid}`, {
             width: 240,
             margin: 1,
@@ -664,7 +912,6 @@ if (ticketPage) {
         })
             .then((dataUrl) => {
                 qrImage.src = dataUrl;
-                document.getElementById('qr-section')?.classList.remove('hidden');
             })
             .catch(() => {});
     };
@@ -785,10 +1032,9 @@ if (ticketPage) {
     /* ---------------- step 4: room-call multi-sensory alert --------- */
 
     const roomCallAlert = (roomNumber) => {
-        const overlay = document.getElementById('your-turn-overlay');
-
-        overlay?.classList.remove('hidden');
-        overlay?.scrollIntoView({ behavior: 'smooth' });
+        // The room card (role=alert) is the visual surface; the sensory
+        // layer completes the alert (design (1).md §6.3).
+        window.scrollTo({ top: 0, behavior: 'smooth' });
 
         navigator.vibrate?.([300, 150, 300, 150, 400]);
 
@@ -842,36 +1088,35 @@ if (ticketPage) {
         }
     };
 
-    const notifyButton = document.getElementById('notify-button');
+    // Enable Alerts appears on the main row (scheduled/waiting) and in
+    // the "More" sheet (consultation/completed) — bind both.
+    const requestAlerts = async (button) => {
+        if (!('Notification' in window)) {
+            toast('Notifications are not supported here — but the chime, vibration and voice alert will still play on this page.');
+            playChime();
+            button.remove();
 
-    if (notifyButton) {
-        notifyButton.addEventListener('click', async () => {
-            if (!('Notification' in window)) {
-                // In-app browsers (webviews) often lack the API — the
-                // in-page chime, vibration and voice still work.
-                toast('Notifications are not supported here — but the chime, vibration and voice alert will still play on this page.');
-                playChime();
-                notifyButton.remove();
+            return;
+        }
 
-                return;
-            }
+        const permission = await Notification.requestPermission();
 
-            const permission = await Notification.requestPermission();
+        if (permission === 'granted') {
+            toast('Alerts enabled — hear the preview!');
+            playChime();
+            button.textContent = 'Alerts On';
+            button.disabled = true;
+        } else {
+            toast('Notifications are blocked in your browser settings. The in-page chime will still play.');
+            playChime();
+        }
+    };
 
-            if (permission === 'granted') {
-                toast('Alerts enabled — hear the preview!');
-                playChime();
-                notifyButton.remove();
-            } else {
-                // Blocked (now or previously): keep the button so the
-                // user can retry after unblocking in browser settings.
-                toast('Notifications are blocked in your browser settings. The in-page chime will still play.');
-                playChime();
-            }
-        });
-    }
+    ['notify-button', 'notify-button-extras'].forEach((id) => {
+        const button = document.getElementById(id);
 
-    /* ---------------- Echo subscriptions + polling ------------------ */
+        button?.addEventListener('click', () => requestAlerts(button));
+    });
 
     let clinicSubscribed = false;
 
@@ -937,26 +1182,49 @@ if (ticketPage) {
         statusText.textContent = connected ? 'Live' : 'Auto-refresh (5 s)';
     };
 
-    // Viva demo GPS source toggle.
+    // Viva demo GPS source toggle (sheet): navy active pill, and the
+    // collapsed pill mirrors the active mode (design (1).md §4.4).
+    const GPS_MODE_LABELS = {
+        real: 'Real Device GPS',
+        hospital: 'Jasin Hospital',
+        2800: 'Simulated 2.8 km',
+        45: 'Simulated 45 m',
+        6500: 'Simulated 6.5 km',
+    };
+
     const gpsButtons = document.querySelectorAll('#demo-gps-toggle [data-gps]');
+
+    const paintGpsButtons = (activeSource) => {
+        gpsButtons.forEach((b) => {
+            const active = b.dataset.gps === String(activeSource);
+            const danger = b.dataset.gps === '6500';
+
+            b.className = `rounded-full min-h-11 px-3 text-xs font-semibold transition ${
+                active
+                    ? (danger ? 'bg-[#B91C1C] text-white' : 'bg-[var(--ink-900)] text-white')
+                    : (danger ? 'bg-[#FDECEB] text-[#B91C1C]' : 'bg-white text-[#5F6E84] border border-[var(--border-hairline)]')
+            }`;
+            b.setAttribute('aria-pressed', active ? 'true' : 'false');
+        });
+
+        const modeLabel = document.getElementById('ticket-demo-mode');
+
+        if (modeLabel) {
+            modeLabel.textContent = GPS_MODE_LABELS[activeSource] ?? GPS_MODE_LABELS.real;
+        }
+    };
 
     gpsButtons.forEach((button) => {
         button.addEventListener('click', () => {
             window.__careqGpsSource = button.dataset.gps;
-
-            gpsButtons.forEach((b) => {
-                const active = b === button;
-
-                b.className = `rounded-full px-3 py-2 text-xs font-semibold transition ${
-                    active ? 'bg-careq-900 text-white' : 'bg-careq-100 text-careq-900'
-                }`;
-                b.setAttribute('aria-pressed', active ? 'true' : 'false');
-            });
+            paintGpsButtons(button.dataset.gps);
 
             // Switching the GPS source invalidates a prior error banner.
             document.getElementById('error-box')?.classList.add('hidden');
         });
     });
+
+    paintGpsButtons(window.__careqGpsSource ?? 'real');
 
     // Graceful degradation: poll when WebSockets are unavailable.
     setInterval(() => {
@@ -967,6 +1235,8 @@ if (ticketPage) {
 
     loadStatus();
     renderQr();
+    bindSheets();
+    bindStickyBarKeyboard();
 }
 
 const touchLastUpdated = () => {

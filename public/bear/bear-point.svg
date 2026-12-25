@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 132" role="img" aria-label="Dr. Bear pointing to your room">
+  <!-- ears -->
+  <circle cx="38" cy="22" r="11" fill="#C79A6B"/>
+  <circle cx="38" cy="22" r="5.5" fill="#F0BFB2"/>
+  <circle cx="82" cy="22" r="11" fill="#C79A6B"/>
+  <circle cx="82" cy="22" r="5.5" fill="#F0BFB2"/>
+  <!-- head -->
+  <circle cx="60" cy="40" r="27" fill="#C79A6B"/>
+  <ellipse cx="60" cy="50" rx="13" ry="10" fill="#E8CFA5"/>
+  <ellipse cx="60" cy="45.5" rx="3.4" ry="2.4" fill="#7A4E2D"/>
+  <path d="M52 52 q8 6 16 0" fill="none" stroke="#7A4E2D" stroke-width="2" stroke-linecap="round"/>
+  <circle cx="51" cy="37" r="2.8" fill="#26221E"/>
+  <circle cx="69" cy="37" r="2.8" fill="#26221E"/>
+  <!-- shirt -->
+  <path d="M46 63 q14 -6 28 0 l6 12 h-40 z" fill="#A5D3E6"/>
+  <!-- lab coat body -->
+  <path d="M40 64 q20 -9 40 0 l8 16 v44 q0 8 -8 8 h-40 q-8 0 -8 -8 v-44 z" fill="#FFFFFF" stroke="#E2ECEB" stroke-width="2"/>
+  <circle cx="60" cy="88" r="2.4" fill="#2B3A4A"/>
+  <circle cx="60" cy="101" r="2.4" fill="#2B3A4A"/>
+  <circle cx="60" cy="114" r="2.4" fill="#2B3A4A"/>
+  <!-- stethoscope -->
+  <path d="M50 66 q-2 14 8 18 M70 66 q2 14 -8 18" fill="none" stroke="#3E4C59" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="60" cy="86" r="6.5" fill="#C6CDD4"/>
+  <circle cx="60" cy="86" r="3" fill="#9AA6B2"/>
+  <!-- left arm (down) -->
+  <path d="M41 78 q-8 10 -6 22 l12 3 q3 -12 6 -20 z" fill="#FFFFFF" stroke="#E2ECEB" stroke-width="2"/>
+  <circle cx="36" cy="103" r="7.5" fill="#C79A6B"/>
+  <!-- right arm (pointing right) -->
+  <path d="M79 80 q12 0 22 -4 l-4 -10 q-10 4 -20 4 z" fill="#FFFFFF" stroke="#E2ECEB" stroke-width="2"/>
+  <circle cx="103" cy="70" r="6.5" fill="#C79A6B"/>
+  <rect x="105" y="66.5" width="12" height="7" rx="3.5" fill="#C79A6B"/>
+</svg>
