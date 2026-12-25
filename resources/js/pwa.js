@@ -220,6 +220,13 @@ const bindStickyBarKeyboard = () => {
 window.patientDraw = (isDemo) => ({
     gpsSource: window.__careqGpsSource ?? 'real',
     ticketDrawn: false,
+    gpsLabels: {
+        real: 'Real Device GPS',
+        hospital: 'Jasin Hospital',
+        2800: 'Simulated 2.8 km',
+        45: 'Simulated 45 m',
+        6500: 'Simulated 6.5 km',
+    },
     form: {
         clinic_id: document.getElementById('clinic_id')?.value ?? '',
         full_name: localStorage.getItem('careq_patient_name') ?? '',
