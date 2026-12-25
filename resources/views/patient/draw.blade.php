@@ -117,7 +117,6 @@
                 {{ __('Your GPS coordinates are verified against the clinic perimeter and immediately discarded — only your queue status is stored.') }}
             </p>
         </div>
-    </div>
 
     {{-- Live queue sheet: everything the compact row summarizes --}}
     <div id="sheet-queue" class="hidden">
@@ -185,6 +184,7 @@
             </div>
         </div>
     @endif
+    </div>
 
     <script>
         function patientDraw(isDemo) {
