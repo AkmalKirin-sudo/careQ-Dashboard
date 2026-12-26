@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 132" role="img" aria-label="Dr. Bear giving a thumbs up">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 132" role="img" aria-label="Dr. Bear holding a checkmark sign">
   <!-- ears -->
   <circle cx="38" cy="22" r="11" fill="#C79A6B"/>
   <circle cx="38" cy="22" r="5.5" fill="#F0BFB2"/>
@@ -25,9 +25,10 @@
   <!-- left arm (down) -->
   <path d="M41 78 q-8 10 -6 22 l12 3 q3 -12 6 -20 z" fill="#FFFFFF" stroke="#E2ECEB" stroke-width="2"/>
   <circle cx="36" cy="103" r="7.5" fill="#C79A6B"/>
-  <!-- right arm (thumbs up) -->
-  <path d="M79 78 q10 -8 14 -20 l-11 -5 q-4 11 -12 17 z" fill="#FFFFFF" stroke="#E2ECEB" stroke-width="2"/>
-  <!-- fist + thumb -->
-  <circle cx="95" cy="46" r="8" fill="#C79A6B"/>
-  <rect x="94.5" y="30" width="6.5" height="14" rx="3.2" fill="#C79A6B"/>
+  <!-- right arm (holding sign) -->
+  <path d="M79 78 q8 -4 12 -12 l-10 -6 q-5 8 -11 12 z" fill="#FFFFFF" stroke="#E2ECEB" stroke-width="2"/>
+  <circle cx="92" cy="60" r="7" fill="#C79A6B"/>
+  <!-- checkmark sign -->
+  <rect x="84" y="28" width="30" height="30" rx="6" fill="#10B981"/>
+  <path d="M92 43 l6 6 l11 -12" fill="none" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>
