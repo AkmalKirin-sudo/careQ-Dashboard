@@ -135,6 +135,96 @@ class StaffDashboardController extends Controller
         ]);
     }
 
+    /**
+     * Admin-only: update the clinic's identity and geofence configuration.
+     * Changes take effect immediately for all new draws and check-ins.
+     */
+    public function updateClinic(Request $request): RedirectResponse
+    {
+        abort_unless($request->user()?->role?->value === 'admin', 403);
+
+        $clinic = $this->currentClinic($request);
+
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:100'],
+            'code' => ['required', 'string', 'max:10'],
+            'latitude' => ['required', 'numeric', 'between:-90,90'],
+            'longitude' => ['required', 'numeric', 'between:-180,180'],
+            'outer_radius_m' => ['required', 'integer', 'min:500', 'max:50000'],
+            'inner_radius_m' => ['required', 'integer', 'min:10', 'max:5000', 'lte:outer_radius_m'],
+            'moh_wait_target_mins' => ['required', 'integer', 'min:5', 'max:240'],
+        ]);
+
+        $clinic->update($validated);
+
+        return redirect()->route('admin.settings')->with('status', 'Clinic configuration updated successfully.');
+    }
+
+    /**
+     * Admin-only: create a new consultation room for the clinic.
+     */
+    public function storeRoom(Request $request): RedirectResponse
+    {
+        abort_unless($request->user()?->role?->value === 'admin', 403);
+
+        $clinic = $this->currentClinic($request);
+
+        $validated = $request->validate([
+            'room_number' => ['required', 'string', 'max:20', 'unique:consultation_rooms,room_number,NULL,id,clinic_id,'.$clinic->id],
+        ]);
+
+        ConsultationRoom::query()->create([
+            'clinic_id' => $clinic->id,
+            'room_number' => $validated['room_number'],
+            'status' => 'available',
+        ]);
+
+        return redirect()->route('admin.settings')->with('status', "Room {$validated['room_number']} created.");
+    }
+
+    /**
+     * Admin-only: rename a consultation room. The room's status is
+     * managed by the FSM (occupied/available), never by the admin UI.
+     */
+    public function updateRoom(Request $request, ConsultationRoom $room): RedirectResponse
+    {
+        abort_unless($request->user()?->role?->value === 'admin', 403);
+        abort_unless($room->clinic_id === $request->user()?->clinic_id, 403);
+
+        $validated = $request->validate([
+            'room_number' => ['required', 'string', 'max:20', 'unique:consultation_rooms,room_number,NULL,id,clinic_id,'.$room->clinic_id],
+        ]);
+
+        $room->update(['room_number' => $validated['room_number']]);
+
+        return redirect()->route('admin.settings')->with('status', 'Room renamed to '.$validated['room_number'].'.');
+    }
+
+    /**
+     * Admin-only: delete a consultation room. Existing tickets keep their
+     * history (room_id is set to null by the FK's nullOnDelete rule).
+     */
+    public function destroyRoom(Request $request, ConsultationRoom $room): RedirectResponse
+    {
+        abort_unless($request->user()?->role?->value === 'admin', 403);
+        abort_unless($room->clinic_id === $request->user()?->clinic_id, 403);
+
+        $engagedCount = QueueTicket::query()
+            ->where('room_id', $room->id)
+            ->where('state', TicketState::Engaged->value)
+            ->count();
+
+        if ($engagedCount > 0) {
+            return redirect()->route('admin.settings')
+                ->with('error', "Cannot delete {$room->room_number} — a consultation is in progress. Finish the session first.");
+        }
+
+        $roomNumber = $room->room_number;
+        $room->delete();
+
+        return redirect()->route('admin.settings')->with('status', "Room {$roomNumber} deleted.");
+    }
+
     public function checkIn(Request $request, QueueTicket $ticket): JsonResponse
     {
         $this->apply($ticket, TicketEvent::CheckIn, 'staff', 'Simulated 100 m check-in (Phase 1 helper)');

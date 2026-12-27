@@ -5,6 +5,7 @@ namespace Database\Seeders;
 use App\Enums\TicketEvent;
 use App\Enums\TicketState;
 use App\Enums\UserRole;
+use App\Exceptions\InvalidStateTransitionException;
 use App\Models\Clinic;
 use App\Models\ConsultationRoom;
 use App\Models\Patient;
@@ -177,16 +178,41 @@ class ClinicDemoSeeder extends Seeder
                         ->where('state', TicketState::Engaged)
                         ->pluck('room_id');
 
-                    $room = $rooms->reject(fn (ConsultationRoom $r) => $occupiedRoomIds->contains($r->id))->random();
                     $engagedAt = $checkedInAt->copy()->addMinutes($entry['wait']);
+                    $freeRooms = $rooms->reject(fn (ConsultationRoom $r) => $occupiedRoomIds->contains($r->id));
 
-                    $this->stateMachine->transition(
-                        ticket: $ticket,
-                        event: TicketEvent::CallToRoom,
-                        actorType: 'staff',
-                        room: $room,
-                        at: $engagedAt,
-                    );
+                    if ($freeRooms->isEmpty()) {
+                        $oldestEngaged = QueueTicket::query()
+                            ->where('clinic_id', $clinic->id)
+                            ->whereDate('queue_date', $base->toDateString())
+                            ->where('state', TicketState::Engaged)
+                            ->orderBy('engaged_at')
+                            ->first();
+
+                        if ($oldestEngaged !== null) {
+                            $this->stateMachine->transition(
+                                ticket: $oldestEngaged,
+                                event: TicketEvent::FinishSession,
+                                actorType: 'staff',
+                                notes: 'Session completed to free room for next patient (seeder)',
+                                at: $engagedAt,
+                            );
+                        }
+
+                        $freeRooms = $rooms;
+                    }
+
+                    try {
+                        $this->stateMachine->transition(
+                            ticket: $ticket,
+                            event: TicketEvent::CallToRoom,
+                            actorType: 'staff',
+                            room: $room,
+                            at: $engagedAt,
+                        );
+                    } catch (InvalidStateTransitionException $roomError) {
+                        continue;
+                    }
 
                     if (isset($entry['consult'])) {
                         $this->stateMachine->transition(

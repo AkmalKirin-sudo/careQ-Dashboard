@@ -86,9 +86,15 @@ class QueueTicket extends Model
 
     public function scopeForClinicOnDate(Builder $query, int $clinicId, ?string $queueDate = null): Builder
     {
+        // Use Malaysian clinic time for date scoping — the server runs
+        // UTC but the clinic operates on MYT, so a ticket drawn at 8 AM
+        // MYT (0 AM UTC) has queue_date = the MYT calendar date, not the
+        // UTC date.
+        $localDate = $queueDate ?? now()->timezone('Asia/Kuala_Lumpur')->toDateString();
+
         return $query
             ->where('clinic_id', $clinicId)
-            ->whereDate('queue_date', $queueDate ?? now()->toDateString());
+            ->whereDate('queue_date', $localDate);
     }
 
     public function scopeInState(Builder $query, TicketState $state): Builder

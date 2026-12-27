@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AdminSettingsController;
 use App\Http\Controllers\AnnouncementController;
 use App\Http\Controllers\FeedbackAnalyticsController;
 use App\Http\Controllers\ProfileController;
@@ -62,9 +63,18 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/queue/tickets/{ticket}/check-in', [StaffDashboardController::class, 'checkIn'])
         ->name('queue.tickets.check-in');
 
-    Route::get('/admin/settings', [StaffDashboardController::class, 'settings'])
-        ->middleware(['auth', 'verified'])
-        ->name('admin.settings');
+    Route::middleware(['verified', 'role:admin'])->prefix('admin')->name('admin.')->group(function () {
+        Route::get('/settings', [AdminSettingsController::class, 'index'])
+            ->name('settings');
+        Route::put('/settings/clinic', [AdminSettingsController::class, 'updateClinic'])
+            ->name('settings.clinic.update');
+        Route::post('/settings/rooms', [AdminSettingsController::class, 'storeRoom'])
+            ->name('rooms.store');
+        Route::put('/settings/rooms/{room}', [AdminSettingsController::class, 'updateRoom'])
+            ->name('rooms.update');
+        Route::delete('/settings/rooms/{room}', [AdminSettingsController::class, 'destroyRoom'])
+            ->name('rooms.destroy');
+    });
 
     Route::post('/queue/walk-in', [StaffDashboardController::class, 'walkIn'])
         ->name('queue.walk-in');
