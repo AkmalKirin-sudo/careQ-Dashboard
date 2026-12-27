@@ -5,7 +5,6 @@ use App\Http\Controllers\FeedbackAnalyticsController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\StaffDashboardController;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Route;
 
 require __DIR__.'/patient.php';
@@ -49,20 +48,9 @@ Route::get('/dashboard', [StaffDashboardController::class, 'index'])
     ->middleware(['auth', 'verified'])
     ->name('dashboard');
 
-// One-time deployment migration endpoint (remove after running once):
-// GET /system/migrate?key=<APP_KEY> — guarded by the APP_KEY so only the
-// operator can trigger it.
-Route::get('/system/migrate', function (Request $request) {
-    // Compare against the base64 payload only (avoids URL-encoding issues
-    // with +, / and = in the full prefixed APP_KEY).
-    $expected = str_replace('base64:', '', (string) config('app.key'));
-
-    abort_unless(hash_equals($expected, (string) $request->query('key')), 403);
-
-    Artisan::call('migrate', ['--force' => true]);
-
-    return response('<pre>'.e(Artisan::output()).'</pre>');
-})->name('system.migrate');
+// One-time deployment migration endpoint has been REMOVED after use
+// (security). For future migrations: run `php artisan migrate --force`
+// locally with the remote DB env vars, or re-add a guarded endpoint.
 
 Route::middleware(['auth'])->group(function () {
     Route::get('/dashboard/data', [StaffDashboardController::class, 'data'])
