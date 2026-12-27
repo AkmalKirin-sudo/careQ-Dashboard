@@ -53,7 +53,11 @@ Route::get('/dashboard', [StaffDashboardController::class, 'index'])
 // GET /system/migrate?key=<APP_KEY> — guarded by the APP_KEY so only the
 // operator can trigger it.
 Route::get('/system/migrate', function (Request $request) {
-    abort_unless(hash_equals(config('app.key'), (string) $request->query('key')), 403);
+    // Compare against the base64 payload only (avoids URL-encoding issues
+    // with +, / and = in the full prefixed APP_KEY).
+    $expected = str_replace('base64:', '', (string) config('app.key'));
+
+    abort_unless(hash_equals($expected, (string) $request->query('key')), 403);
 
     Artisan::call('migrate', ['--force' => true]);
 
