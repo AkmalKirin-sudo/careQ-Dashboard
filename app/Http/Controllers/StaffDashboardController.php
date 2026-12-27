@@ -255,7 +255,7 @@ class StaffDashboardController extends Controller
         );
 
         $active = $patient->tickets()
-            ->whereDate('queue_date', now()->toDateString())
+            ->whereDate('queue_date', now()->timezone('Asia/Kuala_Lumpur')->toDateString())
             ->whereIn('state', [TicketState::Scheduled->value, TicketState::Waiting->value, TicketState::Engaged->value])
             ->first();
 

@@ -81,7 +81,7 @@ class PatientPwaController extends Controller
         // drawing a duplicate (closing/refreshing the browser restores
         // the same ticket via session_token).
         $active = $patient->tickets()
-            ->whereDate('queue_date', now()->toDateString())
+            ->whereDate('queue_date', now()->timezone('Asia/Kuala_Lumpur')->toDateString())
             ->whereIn('state', [TicketState::Scheduled->value, TicketState::Waiting->value, TicketState::Engaged->value])
             ->latest()
             ->first();
@@ -230,7 +230,7 @@ class PatientPwaController extends Controller
     {
         $tickets = QueueTicket::query()
             ->where('clinic_id', $clinic->id)
-            ->whereDate('queue_date', now()->toDateString())
+            ->whereDate('queue_date', now()->timezone('Asia/Kuala_Lumpur')->toDateString())
             ->with('room')
             ->get();
 

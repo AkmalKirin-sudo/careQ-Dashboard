@@ -245,13 +245,16 @@ class DepartureAlertAndBusynessTest extends TestCase
         $this->assertSame(60, $payload['moh_wait_target_mins']);
         $this->assertContains($payload['level'], ['quiet', 'moderate', 'busy']);
 
-        // Counts must match the day-scoped queue exactly.
+        // Counts must match the day-scoped queue exactly (clinic-local
+        // Malaysian date, same scoping the endpoint uses).
+        $clinicDate = now()->timezone('Asia/Kuala_Lumpur')->toDateString();
+
         $this->assertSame(
-            QueueTicket::query()->where('clinic_id', $clinic->id)->whereDate('queue_date', today())->where('state', 'waiting')->count(),
+            QueueTicket::query()->where('clinic_id', $clinic->id)->whereDate('queue_date', $clinicDate)->where('state', 'waiting')->count(),
             $payload['waiting_count'],
         );
         $this->assertSame(
-            QueueTicket::query()->where('clinic_id', $clinic->id)->whereDate('queue_date', today())->where('state', 'scheduled')->count(),
+            QueueTicket::query()->where('clinic_id', $clinic->id)->whereDate('queue_date', $clinicDate)->where('state', 'scheduled')->count(),
             $payload['scheduled_count'],
         );
 
@@ -322,7 +325,11 @@ class DepartureAlertAndBusynessTest extends TestCase
             ?? ConsultationRoom::factory()->for($clinic)->create(['room_number' => 'Room 1']);
 
         $stateMachine = app(QueueStateMachineService::class);
-        $base = now()->subHours(3);
+
+        // Anchor to a Malaysian clinic morning so the completed ticket
+        // always lands on the clinic's LOCAL "today" — the estimator
+        // samples completed sessions from today's queue only.
+        $base = now()->timezone('Asia/Kuala_Lumpur')->startOfDay()->setTime(9, 0)->timezone('UTC');
 
         $ticket = $stateMachine->issueTicket(
             clinic: $clinic,

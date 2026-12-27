@@ -41,7 +41,7 @@ class DepartureAlertService
 
         $tickets = QueueTicket::query()
             ->where('clinic_id', $clinicId)
-            ->whereDate('queue_date', today())
+            ->whereDate('queue_date', now()->timezone('Asia/Kuala_Lumpur')->toDateString())
             ->where('state', TicketState::Scheduled->value)
             ->where('outer_geofence_verified', true)
             ->whereNotNull('initial_distance_m')

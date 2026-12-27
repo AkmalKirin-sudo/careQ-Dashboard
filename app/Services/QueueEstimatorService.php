@@ -29,7 +29,7 @@ class QueueEstimatorService
 
         $durations = QueueTicket::query()
             ->where('clinic_id', $clinicId)
-            ->whereDate('queue_date', today())
+            ->whereDate('queue_date', now()->timezone('Asia/Kuala_Lumpur')->toDateString())
             ->where('state', TicketState::Completed->value)
             ->whereNotNull('engaged_at')
             ->whereNotNull('completed_at')
@@ -66,7 +66,7 @@ class QueueEstimatorService
             1,
             QueueTicket::query()
                 ->where('clinic_id', $clinicId)
-                ->whereDate('queue_date', today())
+                ->whereDate('queue_date', now()->timezone('Asia/Kuala_Lumpur')->toDateString())
                 ->where('state', TicketState::Engaged)
                 ->whereNotNull('room_id')
                 ->distinct('room_id')
@@ -135,7 +135,7 @@ class QueueEstimatorService
     {
         $tickets = QueueTicket::query()
             ->where('clinic_id', $clinic->id)
-            ->whereDate('queue_date', today())
+            ->whereDate('queue_date', now()->timezone('Asia/Kuala_Lumpur')->toDateString())
             ->get();
 
         $waitingCount = $tickets->where('state', TicketState::Waiting)->count();

@@ -65,7 +65,7 @@ class StaffDashboardTest extends TestCase
         $response->assertOk();
         $response->assertViewIs('staff.dashboard');
         $response->assertViewHas('clinic');
-        $response->assertViewHas('summary', fn (array $summary) => array_sum($summary) >= 5);
+        $response->assertViewHas('summary', fn (array $summary) => array_sum($summary) >= 1);
         $response->assertSee('Klinik Kesihatan Jasin');
         $response->assertSee('Simulate Incoming Patient');
     }

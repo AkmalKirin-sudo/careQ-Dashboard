@@ -64,7 +64,14 @@ class QueueStateMachineService
         string $source = 'online',
     ): QueueTicket {
         $ticket = DB::transaction(function () use ($clinic, $patient, $geofence, $actor, $actorType, $at, $source): QueueTicket {
-            $queueDate = ($at ?? now())->toDateString();
+            // Stamp the queue with the clinic's local calendar date
+            // (Malaysian clinic time). The server runs UTC, so a ticket
+            // drawn at 8 AM MYT (midnight UTC) would otherwise land on
+            // the previous UTC date and vanish from today's queue.
+            // copy() is essential: timezone() mutates the Carbon in
+            // place, which would silently shift the caller's $at
+            // timestamp by +8h before any later transition uses it.
+            $queueDate = ($at ?? now())->copy()->timezone('Asia/Kuala_Lumpur')->toDateString();
 
             // Include soft-deleted (voided) tickets so their sequence
             // numbers are never reused — reusing one would collide with
@@ -215,9 +222,11 @@ class QueueStateMachineService
      */
     public function stateCounts(int $clinicId, ?string $queueDate = null): array
     {
+        $localDate = $queueDate ?? now()->timezone('Asia/Kuala_Lumpur')->toDateString();
+
         $counts = QueueTicket::query()
             ->where('clinic_id', $clinicId)
-            ->whereDate('queue_date', $queueDate ?? now()->toDateString())
+            ->whereDate('queue_date', $localDate)
             ->selectRaw('state, COUNT(*) as total')
             ->groupBy('state')
             ->pluck('total', 'state');
