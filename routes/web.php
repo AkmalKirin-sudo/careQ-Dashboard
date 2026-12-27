@@ -5,6 +5,7 @@ use App\Http\Controllers\FeedbackAnalyticsController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\StaffDashboardController;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Route;
 
 require __DIR__.'/patient.php';
@@ -48,7 +49,17 @@ Route::get('/dashboard', [StaffDashboardController::class, 'index'])
     ->middleware(['auth', 'verified'])
     ->name('dashboard');
 
-Route::middleware(['auth'])->group(function () {
+// One-time deployment migration endpoint (remove after running once):
+// GET /system/migrate?key=<APP_KEY> — guarded by the APP_KEY so only the
+// operator can trigger it.
+Route::get('/system/migrate', function (Illuminate\Http\Request $request) {
+    abort_unless(hash_equals(config('app.key'), (string) $request->query('key')), 403);
+
+    Artisan::call('migrate', ['--force' => true]);
+
+    return response('<pre>'.e(Artisan::output()).'</pre>');
+})->name('system.migrate');
+
     Route::get('/dashboard/data', [StaffDashboardController::class, 'data'])
         ->name('dashboard.data');
 
