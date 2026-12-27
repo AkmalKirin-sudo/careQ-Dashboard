@@ -1,6 +1,10 @@
 {
+  "_auto-BLcNllkJ.js": {
+    "file": "assets/auto-BLcNllkJ.js",
+    "name": "auto"
+  },
   "resources/css/app.css": {
-    "file": "assets/app-DpF-_LDO.css",
+    "file": "assets/app-DvOHFW9Z.css",
     "name": "app",
     "names": [
       "app.css"
@@ -9,15 +13,27 @@
     "isEntry": true
   },
   "resources/js/app.js": {
-    "file": "assets/app-C43aw0qZ.js",
+    "file": "assets/app-PrdqVlGA.js",
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true
   },
   "resources/js/dashboard.js": {
-    "file": "assets/dashboard-C0itLbcm.js",
+    "file": "assets/dashboard-CC6kRjzV.js",
     "name": "dashboard",
     "src": "resources/js/dashboard.js",
-    "isEntry": true
+    "isEntry": true,
+    "imports": [
+      "_auto-BLcNllkJ.js"
+    ]
+  },
+  "resources/js/feedback.js": {
+    "file": "assets/feedback-CUMo43Pt.js",
+    "name": "feedback",
+    "src": "resources/js/feedback.js",
+    "isEntry": true,
+    "imports": [
+      "_auto-BLcNllkJ.js"
+    ]
   }
 }

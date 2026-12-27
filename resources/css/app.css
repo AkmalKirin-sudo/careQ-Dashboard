@@ -69,6 +69,10 @@
     --ease-out: cubic-bezier(.2, .8, .2, 1);
 }
 
+[x-cloak] {
+    display: none !important;
+}
+
 .num {
     font-variant-numeric: tabular-nums;
     font-feature-settings: "tnum" 1;

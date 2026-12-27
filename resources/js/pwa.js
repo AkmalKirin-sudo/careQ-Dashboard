@@ -592,6 +592,192 @@ if (drawPage) {
             });
     };
 
+    /* ---------------- clinic announcements banner ------------------- */
+
+    const DISMISSED_KEY = 'careq_dismissed_announcements';
+    const ANNOUNCEMENTS_PAGE_SIZE = 3;
+    let activeAnnouncements = [];
+    let announcementPage = 0;
+
+    const getDismissedAnnouncementIds = () => {
+        try {
+            const raw = sessionStorage.getItem(DISMISSED_KEY);
+            const parsed = raw ? JSON.parse(raw) : [];
+
+            return Array.isArray(parsed) ? parsed.map(Number) : [];
+        } catch (error) {
+            return [];
+        }
+    };
+
+    const dismissAnnouncement = (id) => {
+        const dismissed = new Set(getDismissedAnnouncementIds());
+        dismissed.add(Number(id));
+
+        try {
+            sessionStorage.setItem(DISMISSED_KEY, JSON.stringify([...dismissed]));
+        } catch (error) {
+            // Ignore storage quota errors in restricted browsing modes.
+        }
+
+        renderAnnouncements();
+    };
+
+    const buildSeverityIcon = (severity) => {
+        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        svg.setAttribute('class', 'h-4 w-4 shrink-0 mt-0.5');
+        svg.setAttribute('fill', 'none');
+        svg.setAttribute('stroke', 'currentColor');
+        svg.setAttribute('stroke-width', '2');
+        svg.setAttribute('viewBox', '0 0 24 24');
+        svg.setAttribute('aria-hidden', 'true');
+
+        const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        path.setAttribute('stroke-linecap', 'round');
+        path.setAttribute('stroke-linejoin', 'round');
+
+        if (severity === 'urgent') {
+            path.setAttribute('d', 'M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z');
+        } else if (severity === 'warning') {
+            path.setAttribute('d', 'M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z');
+        } else {
+            path.setAttribute('d', 'M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z');
+        }
+
+        svg.appendChild(path);
+
+        return svg;
+    };
+
+    const renderAnnouncements = () => {
+        const container = document.getElementById('clinic-announcements');
+
+        if (!container) {
+            return;
+        }
+
+        const dismissed = new Set(getDismissedAnnouncementIds());
+        const visible = activeAnnouncements.filter((item) => !dismissed.has(Number(item.id)));
+
+        container.replaceChildren();
+
+        if (visible.length === 0) {
+            container.classList.add('hidden');
+
+            return;
+        }
+
+        container.classList.remove('hidden');
+
+        const totalPages = Math.ceil(visible.length / ANNOUNCEMENTS_PAGE_SIZE);
+
+        if (announcementPage >= totalPages) {
+            announcementPage = Math.max(0, totalPages - 1);
+        }
+
+        const slice = visible.slice(
+            announcementPage * ANNOUNCEMENTS_PAGE_SIZE,
+            (announcementPage + 1) * ANNOUNCEMENTS_PAGE_SIZE,
+        );
+
+        const styles = {
+            urgent: 'bg-[#FDECEB] border-[#F87171]/50 text-[#B91C1C]',
+            warning: 'bg-[#FEF3C7] border-[#F7C948]/70 text-[#92400E]',
+            info: 'bg-[#E8F4FD] border-[#4A9EE5]/40 text-[#1D6FA5]',
+        };
+
+        slice.forEach((item) => {
+            const card = document.createElement('div');
+            card.className = `rounded-[16px] border px-3.5 py-2.5 flex items-start gap-2.5 ${styles[item.severity] ?? styles.info}`;
+            card.setAttribute('role', item.severity === 'urgent' ? 'alert' : 'status');
+
+            card.appendChild(buildSeverityIcon(item.severity));
+
+            const bodyWrap = document.createElement('div');
+            bodyWrap.className = 'min-w-0 flex-1';
+
+            const titleEl = document.createElement('p');
+            titleEl.className = 'text-xs font-bold leading-snug';
+            titleEl.textContent = item.title ?? '';
+
+            const textEl = document.createElement('p');
+            textEl.className = 'mt-0.5 text-xs opacity-90 leading-relaxed';
+            textEl.textContent = item.body ?? '';
+
+            bodyWrap.appendChild(titleEl);
+            bodyWrap.appendChild(textEl);
+            card.appendChild(bodyWrap);
+
+            const closeBtn = document.createElement('button');
+            closeBtn.type = 'button';
+            closeBtn.className = 'shrink-0 -mr-1 -mt-0.5 inline-flex h-7 w-7 items-center justify-center rounded-full hover:bg-black/5 transition text-xs font-bold';
+            closeBtn.setAttribute('aria-label', `Dismiss announcement: ${item.title ?? ''}`);
+            closeBtn.textContent = '✕';
+            closeBtn.addEventListener('click', () => dismissAnnouncement(item.id));
+
+            card.appendChild(closeBtn);
+            container.appendChild(card);
+        });
+
+        if (totalPages > 1) {
+            const pager = document.createElement('div');
+            pager.className = 'flex items-center justify-between px-1 text-[11px] font-semibold text-[#5F6E84]';
+
+            const prevBtn = document.createElement('button');
+            prevBtn.type = 'button';
+            prevBtn.className = 'rounded-full bg-white border border-[var(--border-hairline)] px-3 py-1 disabled:opacity-40';
+            prevBtn.textContent = '← Prev';
+            prevBtn.disabled = announcementPage === 0;
+            prevBtn.addEventListener('click', () => {
+                announcementPage = Math.max(0, announcementPage - 1);
+                renderAnnouncements();
+            });
+
+            const indicator = document.createElement('span');
+            indicator.className = 'tabular-nums';
+            indicator.textContent = `${announcementPage + 1} / ${totalPages}`;
+
+            const nextBtn = document.createElement('button');
+            nextBtn.type = 'button';
+            nextBtn.className = 'rounded-full bg-white border border-[var(--border-hairline)] px-3 py-1 disabled:opacity-40';
+            nextBtn.textContent = 'Next →';
+            nextBtn.disabled = announcementPage >= totalPages - 1;
+            nextBtn.addEventListener('click', () => {
+                announcementPage = Math.min(totalPages - 1, announcementPage + 1);
+                renderAnnouncements();
+            });
+
+            pager.appendChild(prevBtn);
+            pager.appendChild(indicator);
+            pager.appendChild(nextBtn);
+            container.appendChild(pager);
+        }
+    };
+
+    const loadAnnouncements = async (clinicId) => {
+        if (!clinicId) {
+            activeAnnouncements = [];
+            renderAnnouncements();
+
+            return;
+        }
+
+        try {
+            const response = await fetch(`/api/pwa/clinics/${clinicId}/announcements`, {
+                headers: { Accept: 'application/json' },
+            });
+
+            if (response.ok) {
+                const payload = await response.json();
+                activeAnnouncements = Array.isArray(payload.data) ? payload.data : [];
+                announcementPage = 0;
+                renderAnnouncements();
+            }
+        } catch (error) {
+            // Silent: announcements never block queue draw.
+        }
+    };
+
     const refreshBoard = () => {
         const clinicId = clinicSelect?.value;
 
@@ -602,8 +788,14 @@ if (drawPage) {
         }
     };
 
-    clinicSelect?.addEventListener('change', refreshBoard);
-    refreshBoard();
+    const onClinicChange = () => {
+        const clinicId = clinicSelect?.value;
+        refreshBoard();
+        loadAnnouncements(clinicId);
+    };
+
+    clinicSelect?.addEventListener('change', onClinicChange);
+    onClinicChange();
     bindSheets();
     bindStickyBarKeyboard();
 
@@ -644,6 +836,25 @@ if (ticketPage) {
 
     const badge = document.getElementById('state-badge');
     let lastRenderedState = null;
+    let hasSubmittedFeedback = ticketPage.dataset.hasFeedback === '1';
+
+    const renderFeedbackSection = (state) => {
+        const card = document.getElementById('feedback-card');
+        const formWrap = document.getElementById('feedback-form-wrap');
+        const thanksWrap = document.getElementById('feedback-thanks');
+
+        if (!card) {
+            return;
+        }
+
+        const isCompleted = state === 'completed';
+        card.classList.toggle('hidden', !isCompleted);
+
+        if (isCompleted) {
+            formWrap?.classList.toggle('hidden', hasSubmittedFeedback);
+            thanksWrap?.classList.toggle('hidden', !hasSubmittedFeedback);
+        }
+    };
 
     /**
      * Stage swap (design (1).md §6): one template, the top card, bubble,
@@ -664,6 +875,7 @@ if (ticketPage) {
         toggle('room-card', state === 'engaged');
         toggle('completed-card', state === 'completed');
         toggle('missed-card', state === 'missed');
+        renderFeedbackSection(state);
 
         // Dr. Bear bubble: only the card-less message stages use it.
         toggle('metrics', state !== 'waiting');
@@ -856,6 +1068,10 @@ if (ticketPage) {
     };
 
     const applyStatus = (data) => {
+        if (typeof data.has_feedback === 'boolean') {
+            hasSubmittedFeedback = data.has_feedback;
+        }
+
         renderState(data.state);
         renderBubble(data);
         renderTravelInfo(data);
@@ -1239,6 +1455,126 @@ if (ticketPage) {
             loadStatus();
         }
     }, 5000);
+
+    /* ---------------- post-visit anonymous feedback ----------------- */
+
+    const feedbackForm = document.getElementById('feedback-form');
+
+    if (feedbackForm) {
+        const RATING_LABELS = {
+            1: 'Poor',
+            2: 'Fair',
+            3: 'Good',
+            4: 'Very Good',
+            5: 'Excellent',
+        };
+
+        let selectedRating = 0;
+        const starButtons = document.querySelectorAll('#feedback-stars .feedback-star-btn');
+        const ratingLabel = document.getElementById('feedback-rating-label');
+        const commentInput = document.getElementById('feedback-comment');
+        const charCount = document.getElementById('feedback-char-count');
+        const errorEl = document.getElementById('feedback-error');
+        const submitBtn = document.getElementById('feedback-submit');
+
+        const paintStars = (rating) => {
+            starButtons.forEach((btn) => {
+                const value = Number(btn.dataset.rating);
+                const active = value <= rating;
+
+                btn.classList.toggle('text-[#F59E0B]', active);
+                btn.classList.toggle('bg-[#FEF3C7]', active);
+                btn.classList.toggle('text-[#CBD5E1]', !active);
+                btn.classList.toggle('bg-[var(--surface-subtle)]', !active);
+                btn.setAttribute('aria-pressed', value === rating ? 'true' : 'false');
+            });
+
+            if (ratingLabel) {
+                ratingLabel.textContent = rating > 0
+                    ? `${rating} / 5 — ${RATING_LABELS[rating]}`
+                    : 'Tap a star to rate your visit';
+                ratingLabel.className = `mt-2 text-center text-xs font-semibold min-h-[16px] ${
+                    rating > 0 ? 'text-[var(--teal-700)]' : 'text-[#5F6E84]'
+                }`;
+            }
+        };
+
+        starButtons.forEach((btn) => {
+            btn.addEventListener('click', () => {
+                selectedRating = Number(btn.dataset.rating);
+                paintStars(selectedRating);
+                errorEl?.classList.add('hidden');
+            });
+        });
+
+        commentInput?.addEventListener('input', () => {
+            if (charCount) {
+                charCount.textContent = `${commentInput.value.length} / 500`;
+            }
+        });
+
+        feedbackForm.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            errorEl?.classList.add('hidden');
+
+            if (selectedRating < 1 || selectedRating > 5) {
+                if (errorEl) {
+                    errorEl.textContent = 'Please select a star rating from 1 to 5 before submitting.';
+                    errorEl.classList.remove('hidden');
+                }
+
+                return;
+            }
+
+            const originalText = submitBtn?.textContent ?? 'Submit Feedback';
+
+            if (submitBtn) {
+                submitBtn.disabled = true;
+                submitBtn.textContent = 'Submitting…';
+            }
+
+            try {
+                const token = localStorage.getItem('careq_session_token') ?? '';
+                const response = await fetch(`/api/pwa/tickets/${uuid}/feedback`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        Accept: 'application/json',
+                        'X-Session-Token': token,
+                    },
+                    body: JSON.stringify({
+                        session_token: token,
+                        rating: selectedRating,
+                        comment: commentInput?.value.trim() || null,
+                    }),
+                });
+
+                const payload = await response.json().catch(() => ({}));
+
+                if (response.status === 201 || response.status === 409) {
+                    hasSubmittedFeedback = true;
+                    renderFeedbackSection('completed');
+
+                    return;
+                }
+
+                if (errorEl) {
+                    errorEl.textContent = payload.message ?? 'Unable to submit feedback right now. Please try again.';
+                    errorEl.classList.remove('hidden');
+                }
+            } catch (error) {
+                if (errorEl) {
+                    errorEl.textContent = 'Network error. Please check your connection and try again.';
+                    errorEl.classList.remove('hidden');
+                }
+            } finally {
+                if (submitBtn) {
+                    submitBtn.disabled = false;
+                    submitBtn.textContent = originalText;
+                }
+            }
+        });
+    }
 
     loadStatus();
     renderQr();

@@ -34,6 +34,7 @@ class PatientPwaController extends Controller
         $ticket = QueueTicket::query()
             ->withTrashed()
             ->with(['patient', 'room', 'clinic'])
+            ->withExists('feedback')
             ->where('uuid', $uuid)
             ->firstOrFail();
 
@@ -41,6 +42,7 @@ class PatientPwaController extends Controller
             'ticket' => $ticket,
             'clinic' => $ticket->clinic,
             'voided' => $ticket->trashed(),
+            'hasFeedback' => $ticket->trashed() ? false : (bool) $ticket->feedback_exists,
         ]);
     }
 

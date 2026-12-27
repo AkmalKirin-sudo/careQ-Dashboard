@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Controllers\AnnouncementController;
+use App\Http\Controllers\FeedbackAnalyticsController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\StaffDashboardController;
 use Illuminate\Http\Request;
@@ -80,6 +82,29 @@ Route::middleware(['auth'])->group(function () {
 
     Route::get('/queue/logs', [StaffDashboardController::class, 'logs'])
         ->name('queue.logs');
+
+    Route::middleware(['role:admin,staff'])->group(function () {
+        Route::get('/announcements', [AnnouncementController::class, 'index'])
+            ->name('announcements.index');
+        Route::get('/announcements/create', [AnnouncementController::class, 'create'])
+            ->name('announcements.create');
+        Route::post('/announcements', [AnnouncementController::class, 'store'])
+            ->name('announcements.store');
+        Route::get('/announcements/{announcement}/edit', [AnnouncementController::class, 'edit'])
+            ->name('announcements.edit');
+        Route::put('/announcements/{announcement}', [AnnouncementController::class, 'update'])
+            ->name('announcements.update');
+        Route::patch('/announcements/{announcement}', [AnnouncementController::class, 'update']);
+        Route::delete('/announcements/{announcement}', [AnnouncementController::class, 'destroy'])
+            ->name('announcements.destroy');
+        Route::patch('/announcements/{announcement}/toggle', [AnnouncementController::class, 'toggle'])
+            ->name('announcements.toggle');
+
+        Route::get('/feedback', [FeedbackAnalyticsController::class, 'index'])
+            ->name('feedback.index');
+        Route::get('/feedback/export', [FeedbackAnalyticsController::class, 'export'])
+            ->name('feedback.export');
+    });
 
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');

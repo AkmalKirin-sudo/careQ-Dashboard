@@ -37,13 +37,21 @@
                 </a>
 
                 @php
+                    $userRole = auth()->user()->role?->value;
+                    $canManageSupportingModules = in_array($userRole, ['admin', 'staff'], true);
+
                     $navItems = [
                         ['route' => 'dashboard', 'active' => request()->routeIs('dashboard'), 'label' => __('Queue'), 'title' => __('Queue Control')],
                         ['route' => 'queue.logs', 'active' => request()->routeIs('queue.logs'), 'label' => __('Logs'), 'title' => __('Audit Logs')],
                     ];
 
+                    if ($canManageSupportingModules) {
+                        $navItems[] = ['route' => 'announcements.index', 'active' => request()->routeIs('announcements.*'), 'label' => __('Announcements'), 'title' => __('Announcements')];
+                        $navItems[] = ['route' => 'feedback.index', 'active' => request()->routeIs('feedback.*'), 'label' => __('Feedback'), 'title' => __('Feedback')];
+                    }
+
                     // Admin-only management surface (RBAC separation).
-                    if (auth()->user()->role?->value === 'admin') {
+                    if ($userRole === 'admin') {
                         $navItems[] = ['route' => 'admin.settings', 'active' => request()->routeIs('admin.settings'), 'label' => __('Admin'), 'title' => __('Clinic Settings')];
                     }
                 @endphp
@@ -68,6 +76,16 @@
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M14 3v5h5M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8l-5-5z"/>
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M9 13h6M9 17h4"/>
                                 </svg>
+                            @elseif ($item['route'] === 'announcements.index')
+                                <svg class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24" aria-hidden="true"
+                                     style="color: {{ $item['active'] ? 'var(--teal-700)' : '#CBD5E1' }}">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M11 5.882V19.24a1.76 1.76 0 01-3.417.592l-2.147-6.15M18 13a3 3 0 100-6M5.436 13.683A4.001 4.001 0 017 6h1.832c4.1 0 7.625-1.234 9.168-3v14c-1.543-1.766-5.067-3-9.168-3H7a3.988 3.988 0 01-1.564-.317z"/>
+                                </svg>
+                            @elseif ($item['route'] === 'feedback.index')
+                                <svg class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24" aria-hidden="true"
+                                     style="color: {{ $item['active'] ? 'var(--teal-700)' : '#CBD5E1' }}">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z"/>
+                                </svg>
                             @else
                                 <svg class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24" aria-hidden="true"
                                      style="color: {{ $item['active'] ? 'var(--teal-700)' : '#CBD5E1' }}">
@@ -76,7 +94,7 @@
                                 </svg>
                             @endif
                         </span>
-                        <span class="text-[10px] font-semibold {{ $item['active'] ? 'text-white' : 'text-slate-300' }}">{{ $item['label'] }}</span>
+                        <span class="text-[9px] leading-tight text-center font-semibold {{ $item['active'] ? 'text-white' : 'text-slate-300' }}">{{ $item['label'] }}</span>
                     </a>
                 @endforeach
 
@@ -106,14 +124,18 @@
                     <header class="sticky top-0 z-30 frosted border-b border-[var(--border-hairline)]"
                             style="background: var(--surface-frosted); backdrop-filter: blur(12px);">
                         {{-- Mobile-only compact nav (rail hidden below md) --}}
-                        <nav class="md:hidden flex items-center gap-4 px-4 py-2 border-b border-[var(--border-hairline)]">
-                            <a href="{{ route('dashboard') }}" class="flex items-baseline gap-0.5" aria-label="CareQ home">
+                        <nav class="md:hidden flex items-center gap-3 overflow-x-auto px-4 py-2 border-b border-[var(--border-hairline)]">
+                            <a href="{{ route('dashboard') }}" class="flex items-baseline gap-0.5 shrink-0" aria-label="CareQ home">
                                 <span class="text-lg font-extrabold tracking-tight text-[var(--ink-900)]">Care</span><span class="text-lg font-extrabold tracking-tight text-[var(--teal-500)]">Q</span>
                             </a>
-                            <a href="{{ route('dashboard') }}" class="text-sm font-semibold {{ request()->routeIs('dashboard') ? 'text-[var(--ink-900)]' : 'text-[var(--slate-500)]' }}">{{ __('Queue') }}</a>
-                            <a href="{{ route('queue.logs') }}" class="text-sm font-semibold {{ request()->routeIs('queue.logs') ? 'text-[var(--ink-900)]' : 'text-[var(--slate-500)]' }}">{{ __('Logs') }}</a>
+                            <a href="{{ route('dashboard') }}" class="text-sm font-semibold shrink-0 {{ request()->routeIs('dashboard') ? 'text-[var(--ink-900)]' : 'text-[var(--slate-500)]' }}">{{ __('Queue') }}</a>
+                            <a href="{{ route('queue.logs') }}" class="text-sm font-semibold shrink-0 {{ request()->routeIs('queue.logs') ? 'text-[var(--ink-900)]' : 'text-[var(--slate-500)]' }}">{{ __('Logs') }}</a>
+                            @if ($canManageSupportingModules)
+                                <a href="{{ route('announcements.index') }}" class="text-sm font-semibold shrink-0 {{ request()->routeIs('announcements.*') ? 'text-[var(--ink-900)]' : 'text-[var(--slate-500)]' }}">{{ __('Announcements') }}</a>
+                                <a href="{{ route('feedback.index') }}" class="text-sm font-semibold shrink-0 {{ request()->routeIs('feedback.*') ? 'text-[var(--ink-900)]' : 'text-[var(--slate-500)]' }}">{{ __('Feedback') }}</a>
+                            @endif
                             <span class="flex-1"></span>
-                            <form method="POST" action="{{ route('logout') }}">
+                            <form method="POST" action="{{ route('logout') }}" class="shrink-0">
                                 @csrf
                                 <button type="submit" class="text-xs font-semibold text-[var(--slate-500)]">{{ __('Log Out') }}</button>
                             </form>

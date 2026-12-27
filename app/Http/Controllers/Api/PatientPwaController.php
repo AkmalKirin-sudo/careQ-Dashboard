@@ -135,6 +135,7 @@ class PatientPwaController extends Controller
         $ticket = QueueTicket::query()
             ->withTrashed()
             ->with(['patient', 'room', 'clinic'])
+            ->withExists('feedback')
             ->where('uuid', $uuid)
             ->firstOrFail();
 
@@ -151,6 +152,7 @@ class PatientPwaController extends Controller
             'initial_distance_m' => $ticket->initial_distance_m,
             'estimated_travel_mins' => $ticket->estimated_travel_mins,
             'departure_alert_sent_at' => $ticket->departure_alert_sent_at?->toIso8601String(),
+            'has_feedback' => $ticket->trashed() ? false : (bool) $ticket->feedback_exists,
             'metrics' => $this->metrics($ticket),
         ]);
     }

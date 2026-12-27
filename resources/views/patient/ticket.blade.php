@@ -7,6 +7,7 @@
          data-uuid="{{ $ticket->uuid }}"
          data-clinic-lat="{{ $clinic->latitude }}"
          data-clinic-lon="{{ $clinic->longitude }}"
+         data-has-feedback="{{ ($hasFeedback ?? false) ? '1' : '0' }}"
          data-demo="{{ request()->boolean('demo') ? '1' : '0' }}" class="space-y-2">
 
         {{-- In-app back navigation --}}
@@ -76,6 +77,67 @@
                    class="mt-4 inline-flex items-center justify-center h-12 rounded-full bg-[var(--ink-900)] px-6 text-sm font-semibold text-white hover:bg-[var(--ink-800)] transition">
                     {{ __('Draw New Ticket') }}
                 </a>
+            </section>
+
+            {{-- Anonymous post-visit feedback (shown ONLY in completed state) --}}
+            <section id="feedback-card" class="hidden rounded-[20px] bg-white border border-[var(--border-hairline)] shadow-card p-5" aria-label="{{ __('Post-visit feedback') }}">
+                <div id="feedback-form-wrap">
+                    <h2 class="text-base font-bold text-[var(--ink-900)] text-center">{{ __('How was your visit today?') }}</h2>
+
+                    <form id="feedback-form" class="mt-3 space-y-3" novalidate>
+                        <div>
+                            <div id="feedback-stars" class="flex items-center justify-center gap-1.5" role="group" aria-label="{{ __('Rate your visit from 1 to 5 stars') }}">
+                                @foreach ([1 => 'Poor', 2 => 'Fair', 3 => 'Good', 4 => 'Very Good', 5 => 'Excellent'] as $value => $label)
+                                    <button type="button"
+                                            data-rating="{{ $value }}"
+                                            aria-label="{{ __('Rate') }} {{ $value }} {{ $value === 1 ? __('star') : __('stars') }} — {{ __($label) }}"
+                                            aria-pressed="false"
+                                            class="feedback-star-btn inline-flex items-center justify-center h-12 w-12 rounded-full bg-[var(--surface-subtle)] text-[#CBD5E1] hover:bg-[#FEF3C7] transition">
+                                        <svg class="h-7 w-7 pointer-events-none" fill="currentColor" viewBox="0 0 20 20" aria-hidden="true">
+                                            <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/>
+                                        </svg>
+                                    </button>
+                                @endforeach
+                            </div>
+                            <p id="feedback-rating-label" class="mt-2 text-center text-xs font-semibold text-[#5F6E84] min-h-[16px]" aria-live="polite">
+                                {{ __('Tap a star to rate your visit') }}
+                            </p>
+                        </div>
+
+                        <div>
+                            <div class="flex items-center justify-between text-xs">
+                                <label for="feedback-comment" class="font-semibold text-[var(--ink-900)]">
+                                    {{ __('Comment') }} <span class="font-normal text-[#5F6E84]">({{ __('optional') }})</span>
+                                </label>
+                                <span id="feedback-char-count" class="text-[#5F6E84] tabular-nums">0 / 500</span>
+                            </div>
+                            <textarea id="feedback-comment" rows="3" maxlength="500"
+                                      placeholder="{{ __('Tell us what went well or how we can improve…') }}"
+                                      class="mt-1.5 block w-full rounded-[16px] border border-transparent bg-[var(--surface-subtle)] p-3 text-sm text-[var(--ink-900)] placeholder:text-[#5F6E84] focus:bg-white focus:border-[var(--border-strong)] focus:outline-none transition"></textarea>
+                        </div>
+
+                        <p class="text-center text-[11px] leading-relaxed text-[#5F6E84]">
+                            {{ __('Anonymous — your name and phone number are never shown to clinic staff.') }}
+                        </p>
+
+                        <p id="feedback-error" class="hidden rounded-[14px] bg-[#FDECEB] border border-[#F87171]/40 px-3.5 py-2 text-xs font-medium text-[#B91C1C]" role="alert"></p>
+
+                        <button type="submit" id="feedback-submit"
+                                class="w-full inline-flex items-center justify-center h-12 rounded-full bg-[var(--teal-700)] hover:bg-[#0B5F58] px-6 text-sm font-semibold text-white transition disabled:opacity-50 disabled:cursor-not-allowed">
+                            {{ __('Submit Feedback') }}
+                        </button>
+                    </form>
+                </div>
+
+                <div id="feedback-thanks" class="hidden text-center py-2">
+                    <span class="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-[var(--teal-50)] text-[var(--teal-700)]">
+                        <svg class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
+                        </svg>
+                    </span>
+                    <h2 class="mt-2.5 text-base font-bold text-[var(--teal-700)]">{{ __('Thank you for your feedback!') }}</h2>
+                    <p class="mt-1 text-xs text-[#5F6E84]">{{ __('Your anonymous response has been recorded to help improve clinic services.') }}</p>
+                </div>
             </section>
 
             {{-- Terminal: missed --}}

@@ -24,6 +24,12 @@
             </a>
         </section>
 
+        {{-- Clinic announcements banner (hidden automatically when 0 active notices) --}}
+        <section id="clinic-announcements"
+                 class="hidden space-y-2"
+                 aria-label="{{ __('Clinic announcements') }}"
+                 aria-live="polite"></section>
+
         {{-- Clinic + live status (compact row; details in the sheet) --}}
         <section class="rounded-[20px] bg-white border border-[var(--border-hairline)] shadow-card p-4">
             <label for="clinic_id" class="block text-[13px] font-semibold text-[var(--ink-900)]">{{ __('Clinic') }}</label>

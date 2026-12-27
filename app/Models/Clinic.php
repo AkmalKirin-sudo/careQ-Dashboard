@@ -47,4 +47,9 @@ class Clinic extends Model
     {
         return $this->hasMany(QueueTicket::class);
     }
+
+    public function announcements(): HasMany
+    {
+        return $this->hasMany(Announcement::class);
+    }
 }

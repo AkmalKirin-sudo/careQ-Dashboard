@@ -1,7 +1,9 @@
 <?php
 
+use App\Http\Controllers\Api\ClinicAnnouncementController;
 use App\Http\Controllers\Api\PatientLocationController;
 use App\Http\Controllers\Api\PatientPwaController as PatientPwaApiController;
+use App\Http\Controllers\Api\TicketFeedbackController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -46,6 +48,10 @@ Route::get('/pwa/clinics/{clinic}/busyness', [PatientPwaApiController::class, 'b
     ->middleware('throttle:60,1')
     ->name('api.pwa.clinics.busyness');
 
+Route::get('/pwa/clinics/{clinic}/announcements', [ClinicAnnouncementController::class, 'index'])
+    ->middleware('throttle:60,1')
+    ->name('api.pwa.clinics.announcements');
+
 Route::post('/pwa/tickets/{uuid}/check-in', [PatientPwaApiController::class, 'checkIn'])
     ->middleware('throttle:30,1')
     ->name('api.pwa.tickets.check-in');
@@ -53,3 +59,7 @@ Route::post('/pwa/tickets/{uuid}/check-in', [PatientPwaApiController::class, 'ch
 Route::post('/pwa/tickets/{uuid}/demo-check-in', [PatientPwaApiController::class, 'demoCheckIn'])
     ->middleware('throttle:30,1')
     ->name('api.pwa.tickets.demo-check-in');
+
+Route::post('/pwa/tickets/{uuid}/feedback', [TicketFeedbackController::class, 'store'])
+    ->middleware('throttle:20,1')
+    ->name('api.pwa.tickets.feedback');

@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class QueueTicket extends Model
@@ -76,6 +77,11 @@ class QueueTicket extends Model
     public function stateLogs(): HasMany
     {
         return $this->hasMany(TicketStateLog::class, 'ticket_id');
+    }
+
+    public function feedback(): HasOne
+    {
+        return $this->hasOne(Feedback::class, 'ticket_id');
     }
 
     public function scopeForClinicOnDate(Builder $query, int $clinicId, ?string $queueDate = null): Builder
