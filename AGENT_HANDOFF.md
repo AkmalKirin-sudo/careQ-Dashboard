@@ -1,9 +1,10 @@
 # CareQ — Agent Handoff Document
 
 > **Built by:** AI coding agent (OpenCode + GLM)
-> **Date:** 26 December 2026
+> **Date:** 27 December 2026
 > **Repo:** `C:\laragon\www\careq_system` · GitHub `AkmalKirin-sudo/careQ-Dashboard`
 > **Live:** https://careq-dashboard.wasmer.app (main) · https://careq-ticket.wasmer.app (redirector)
+> **Branch:** `feature/announcements-feedback` (97 tests / 679 assertions, all passing)
 
 ---
 
@@ -13,7 +14,7 @@
 
 - **Stack:** Laravel 13 (PHP 8.3), MySQL (Wasmer managed, `fr-roub1`), Tailwind CSS v4, Alpine.js, Chart.js, Laravel Echo + Pusher (ap1), PWA (service worker + manifest)
 - **Modular monolith:** one repo, two Wasmer apps (staff dashboard + patient PWA redirector)
-- **89 tests / 536 assertions** — all passing
+- **97 tests / 679 assertions** — all passing
 
 ### Core flow
 
@@ -23,6 +24,8 @@ Draw Ticket (geofence 5 km verified) → scheduled
     → Call to Room → engaged
       → Finish Session → completed
                     ↘ No-Show/Timeout → missed
+  → [completed] → Feedback (anonymous, 1:0..1 with ticket) → analytics + CSV
+  → [any time]  → Announcements (CRUD, RBAC, scheduling, severity)
 ```
 
 FSM 5-state (`scheduled`, `waiting`, `engaged`, `completed`, `missed`) — **do not add/change states or FIFO `sequence_number` ordering**.
@@ -35,9 +38,10 @@ FSM 5-state (`scheduled`, `waiting`, `engaged`, `completed`, `missed`) — **do 
 |---|---|
 | `main` | Old version — not merged yet |
 | `design` | Bento redesign + DESIGN.md v2 (merged into feature branch) |
-| `feature/departure-alert-busyness` | **Current branch — all recent work** (22 commits ahead of `main`, 58 files, +3832 lines) |
+| `feature/departure-alert-busyness` | Departure alert + busyness + all redesign work (merged into announcements branch) |
+| `feature/announcements-feedback` | **Current branch — ALL work including announcements + feedback modules** |
 
-**Important:** the live system runs on `feature/departure-alert-busyness`. Merge to `main` has not been done — the user hasn't decided yet.
+**Important:** the live system runs on `feature/announcements-feedback`. Merge to `main` has not been done — the user hasn't decided yet.
 
 ---
 
@@ -96,29 +100,30 @@ $wasmer = "C:\Program Files (x86)\Wasmer\bin\wasmer.exe"
 & $wasmer deploy --non-interactive --publish-package --token $token --path app-ticket.yaml
 ```
 
-**Remote Migrate/Seeder:**
+**Remote Migrate/Seeder** (local connection may be DENIED — use the /system/migrate endpoint or run from inside the Wasmer instance):
 ```powershell
-$env:DB_HOST='db.fr-roub1.bengt.wasmernet.com'; $env:DB_PORT='20184'; $env:DB_DATABASE='db_4cac6441'; $env:DB_NAME='db_4cac6441'; $env:DB_USERNAME='user_f3580909'; $env:DB_PASSWORD='pw_A4yufZ2nOvA2wC6FuXdHpeOuOewyYvYF'; $env:MYSQL_SSL_VERIFY_OFF='true'
-php artisan migrate --force
-php artisan db:seed --class=ClinicDemoSeeder --force   # run before every demo (tickets are date-scoped)
+# Local attempt may fail with "Access denied" (Wasmer DB restricts external IPs)
+# Use the one-time /system/migrate endpoint instead (see §9)
 ```
 
-**Demo accounts:** `staff@careq.test` / `password` (staff) · `admin@careq.test` / `password` (admin, can void + settings page)
+**Demo accounts:** `staff@careq.test` / `password` (staff) · `admin@careq.test` / `password` (admin, can void + settings + announcements + feedback)
 
 ---
 
 ## 4. Domain Architecture
 
-### Entities (6, ERD-conformant)
+### Entities (8, ERD-conformant)
 
 | Model | Key fields |
 |---|---|
-| `Clinic` | name, code, lat/lon, `outer_radius_m` (5 km), `inner_radius_m` (100 m), `moh_wait_target_mins` (60) |
+| `Clinic` | name, code, lat/lon, `outer_radius_m` (5 km), `inner_radius_m` (100 m), `moh_wait_target_mins` (60), hasMany `announcements` |
 | `Patient` | full_name, phone, `session_token` (UUID = device identity, no accounts) |
-| `QueueTicket` | uuid (capability token), `ticket_number` (A-xxx), `sequence_number` (daily atomic FIFO counter), `queue_date`, `state` (FSM enum), `source` (online/walk_in), geofence booleans, `initial_distance_m`, `estimated_travel_mins`, `departure_alert_sent_at`, `room_id`, timestamps |
+| `QueueTicket` | uuid (capability token), `ticket_number` (A-xxx), `sequence_number` (daily atomic FIFO counter), `queue_date`, `state` (FSM enum), `source` (online/walk_in), geofence booleans, `initial_distance_m`, `estimated_travel_mins`, `departure_alert_sent_at`, `room_id`, timestamps, hasOne `feedback` |
 | `ConsultationRoom` | clinic_id, room_number, `status` (available/occupied) |
 | `TicketStateLog` | full FSM audit trail — only FSM transitions, never touched by non-FSM features |
 | `User` | role (admin/staff/doctor), clinic_id |
+| `Announcement` | clinic_id, created_by_user_id, title, body, `severity` (info/warning/urgent), `is_active`, `starts_at`, `ends_at`, `currentlyActive()` scope |
+| `Feedback` | `ticket_id` UNIQUE (1:0..1 with queue_tickets), `rating` (1-5, CHECK constraint), `comment` — **anonymous, no patient fields** |
 
 ### Services
 
@@ -134,71 +139,73 @@ php artisan db:seed --class=ClinicDemoSeeder --force   # run before every demo (
 | File | Routes |
 |---|---|
 | `Api\PatientPwaController` | `POST /api/pwa/tickets/draw` (records scalar distance, GPS discarded), `GET /api/pwa/tickets/{uuid}`, `GET /api/pwa/clinics/{clinic}/busyness`, `POST /check-in`, `POST /demo-check-in` (staff attestation) |
+| `Api\ClinicAnnouncementController` | `GET /api/pwa/clinics/{clinic}/announcements` — active only, severity-ordered, zero staff PII |
+| `Api\TicketFeedbackController` | `POST /api/pwa/tickets/{uuid}/feedback` — completed-only guard, session ownership (X-Session-Token), UNIQUE ticket_id + CHECK rating 1-5 |
+| `AnnouncementController` | Staff CRUD: index (search/severity/status filters + counts), create, store, edit, update, destroy, toggle |
+| `FeedbackAnalyticsController` | Staff analytics: `GET /feedback` (index with date range + rating filter + distribution + anonymous comments), `GET /feedback/export` (CSV, formula-neutralized) |
 | `PatientPwaController` | PWA pages: `/queue` (draw), `/queue/ticket/{uuid}`, `/pwa-offline` |
 | `StaffDashboardController` | `/dashboard`, `POST /queue/simulate`, `POST /queue/walk-in`, ticket actions (call/finish/timeout/no-show/void), `GET /dashboard/data`, `GET /queue/logs`, `GET /admin/settings` (admin-only) |
 
 ### Middleware
 
 - **`RedirectTicketHost`** (global): `careq-ticket.*` host = DB-free redirector — every non-static path → 302 to `careq-dashboard.wasmer.app` (path preserved; the instance is far from the DB, Hobby plan offers no region control). Static assets (icons/fonts/manifest/sw/build) served directly.
-- `throttle:20,1` (draw), `throttle:30,1` (check-in), `throttle:60,1` (busyness/status)
+- **`EnsureUserHasRole`** (alias `role`): RBAC middleware for role-gated routes
+- `throttle:20,1` (draw), `throttle:30,1` (check-in), `throttle:60,1` (busyness/status/announcements)
 
 ---
 
 ## 5. Features Built (reverse chronological)
 
-### Phase 2+ (Dec 20-26, branch `feature/departure-alert-busyness`)
+### Announcements + Feedback Modules (Dec 27, branch `feature/announcements-feedback`)
 
-1. **Dr. Bear PWA redesign** (`design (1).md`):
-   - 4 hand-coded bear SVG poses (wave/pin/thumbs/point) in `public/bear/`
-   - Speech bubble = status channel (errors need no banner; aria-live)
-   - No-scroll height budgets: Home 635px / Ticket 564-604px
-   - Bottom sheets: Live Queue, GPS demo (+ Demo Check-In on ticket), QR, Extras
-   - Sticky action bar (released while keyboard open)
-   - Waiting focus: "Ahead of you" as the biggest number (32px)
-   - Room call card: green gradient `#065F46→#047857`, `PROCEED TO ROOM X` 26px
-   - Collapsed GPS demo pill (36px) showing the active mode
+1. **Papan Pengumuman (Announcements):**
+   - Full CRUD with RBAC (admin/staff only, doctor denied)
+   - Scheduling: `starts_at` + `ends_at` (nullable, `currentlyActive()` scope)
+   - Severity: `info`, `warning`, `urgent` (ordered urgent > warning > info)
+   - Toggle `is_active` with one-click Deactivate/Activate
+   - Cross-clinic access blocked (403 if announcement belongs to another clinic)
+   - Public PWA endpoint filters active + scheduled window, omits staff PII
+   - PWA banner: paginated (3 per page), dismissal persisted in localStorage
+   - Staff views: index (filter tabs with counts, search), create, edit — Dr. Bear design system
 
-2. **Gemini review — all 6 defects fixed:**
-   - Sidebar 1:1 contrast → slate-300 (>10:1)
-   - Header 30px overflow → KPIs moved out of the sticky bar
-   - `window.prompt()` walk-in → accessible modal (focus trap + Escape + validation)
-   - RBAC: `GET /admin/settings` page (admin-only, read-only: clinic/geofence/rooms/staff)
-   - `APP_DEMO_MODE` config gate (GPS simulator, Demo Check-In button)
-   - Public registration disabled (404), login title, placeholder
+2. **Maklum Balas Pesakit (Feedback):**
+   - Server-side guards in strict order: UUID lookup (404) → session_token ownership via hash_equals (403) → completed-only FSM state (422) → rating 1-5 + comment ≤500 (422) → UNIQUE(ticket_id) + CHECK rating 1-5 in MySQL (409 catch)
+   - Strictly anonymous: dashboard NEVER shows patient names, ticket numbers, or phones
+   - Analytics: AVG(rating), COUNT(*), GROUP BY rating (1-5 star distribution), date range filter (MYT), response rate vs completed visits
+   - CSV export: streamed, formula injection neutralized (`=`, `+`, `-`, `@`, tab stripped)
+   - PWA: star rating widget on completed ticket card (hidden after submission via `data-has-feedback`)
 
-3. **Departure Alert ("Leave Now"):**
-   - `initial_distance_m` + `estimated_travel_mins` recorded at draw (GPS discarded immediately)
-   - Trigger: wait ≤ travel + buffer(5) → one-shot latch `departure_alert_sent_at` → broadcast `DepartureAlertTriggered` on `ticket.{uuid}`
-   - Hook after call/finish/no-show/timeout (outside transaction, try/catch — can never fail the FSM)
-   - PWA: amber banner + vibrate + chime + notification
+3. **SupportingModulesSeeder:** sample announcements + completed tickets with feedback for demo
 
-4. **Public Busyness:**
-   - `GET /api/pwa/clinics/{clinic}/busyness` — Quiet/Moderate/Busy tier, counts, estimates, hourly arrivals chart, **zero PII**
-   - PWA status card: level badge, 3 chips, Popular-Times mini chart, refresh per clinic + Echo (debounced 1.5s) + 60s poll
+### Departure Alert + Busyness (Dec 20-26, branch `feature/departure-alert-busyness`)
 
-### Design Phase (Dec 13-15, branch `design` — now merged into feature)
+4. **"Leave Now" Departure Alert:** scalar distance + travel estimate recorded at draw, one-shot latch, amber PWA banner + vibrate + chime + notification
+5. **Public Busyness:** Quiet/Moderate/Busy tier, Popular-Times mini chart, zero PII
+6. **QueueEstimatorService:** M/M/c-inspired deterministic estimator (no external APIs)
+7. **Room occupancy guard:** FSM rejects CallToRoom into occupied room (race-safe)
 
-5. **Full DESIGN.md v2 redesign:** bento dashboard, obsidian nav rail, hero gradient card + sparkline, MOH ring, 5-color state pills + icons, Plus Jakarta Sans self-hosted (10 woff2, ~110KB), PWA ticket card + busyness, sw.js precache
-6. **Room occupancy guard:** FSM rejects CallToRoom into an occupied room (locked-row, race-safe) + dropdown marks "— in use"
-7. **Auto-refresh race condition:** monotonic generation guard (stale responses can't overwrite fresh state)
-8. **Polish:** pill-style dropdowns, MOH ring dead-center number, analytics in Malaysian clinic hours (fixed UTC bug → charts were empty), tab order restored, buttons inside ticket strip, greeting timezone, PWA state pills
+### Design Phase (Dec 13-15, branch `design` — merged into feature)
+
+8. **Full DESIGN.md v2 redesign:** bento dashboard, obsidian nav rail, hero gradient + sparkline, MOH ring, 5-color state pills + icons, Plus Jakarta Sans self-hosted, PWA ticket card + busyness card, sw.js precache
+9. **Dr. Bear PWA redesign** (`design (1).md`): 4 SVG poses, speech bubble = status channel, no-scroll layouts, bottom sheets, sticky action bar, waiting focus layout, room call card
+10. **Gemini review — all 6 defects fixed:** sidebar contrast, header overflow, walk-in modal, RBAC settings page, public registration disabled, demo-mode gate, PWA solid header, error reset, aria fixes
+11. **Auto-refresh race condition:** monotonic generation guard
+12. **Room occupancy guard:** FSM rejects CallToRoom into occupied room
+13. **Announcements PWA banner:** paginated, dismissible, live-updated via Echo
 
 ### Phase 2 (Dec 12, branches `main`/`design`)
 
-9. **Walk-in check-in** (staff at counter, no GPS flag faking):
-   - `source` column (online/walk_in), FSM allows `CheckIn` by `actorType=staff` as physical attestation
-   - Lavender Walk-in badge (not fake GPS chips)
-   - Accessible modal (focus trap, validation) replacing `window.prompt`
-10. **Demo Check-In (Skip GPS)**: server simulates 40 m (real geofence + FSM still run)
-11. **Viva GPS presets** always visible + QR cross-device restore (anonymous session adopt)
+14. **Walk-in check-in** (staff at counter, no GPS flag faking): `source` column, FSM allows `CheckIn` by `actorType=staff` as physical attestation, lavender badge, accessible modal
+15. **Demo Check-In (Skip GPS)**: server simulates 40 m (real geofence + FSM still run)
+16. **Viva GPS presets** always visible + QR cross-device restore
 
 ### Phase 1.5 (Dec 12)
 
-12. **Geofence API** `POST /api/tickets/{uuid}/location` + Pusher integration
+17. **Geofence API** `POST /api/tickets/{uuid}/location` + Pusher integration
 
 ### Phase 1 (Dec 8-12)
 
-13. **FSM engine** + audit log + RBAC + void tickets (admin, soft-delete) + ERD (6 entities)
+18. **FSM engine** + audit log + RBAC + void tickets (admin, soft-delete) + ERD (8 entities: Clinic, Patient, QueueTicket, ConsultationRoom, TicketStateLog, User, Announcement, Feedback)
 
 ---
 
@@ -207,12 +214,14 @@ php artisan db:seed --class=ClinicDemoSeeder --force   # run before every demo (
 ### Frontend file structure
 
 ```
-resources/js/pwa.js        — patient PWA logic (draw, ticket, sheets, bear bubble, GPS demo, Echo subs, chime)
+resources/js/pwa.js        — patient PWA logic (draw, ticket, sheets, bear bubble, GPS demo, Echo subs, chime, announcements, feedback)
 resources/js/dashboard.js  — staff dashboard JS (KPIs, charts, actions, walk-in modal, generation guard)
-resources/css/app.css      — design tokens (CSS vars §15.1) + components (bear-bubble, sheet, sticky-bar, room-card, skeleton)
+resources/js/feedback.js   — staff feedback analytics (date picker, rating filter, CSV export trigger)
+resources/css/app.css      — design tokens (CSS vars §15.1) + components (bear-bubble, sheet, sticky-bar, room-card, skeleton, crowd-bar)
 resources/css/fonts.css    — @font-face Plus Jakarta Sans (self-hosted 10 woff2)
+resources/js/feedback.js   — feedback analytics chart + interactions
 resources/views/patient/   — draw, ticket, offline (Dr. Bear per stage)
-resources/views/staff/     — dashboard, logs, settings (admin)
+resources/views/staff/     — dashboard, logs, settings (admin), announcements/{index,create,edit}, feedback/index
 resources/views/layouts/   — pwa (gradient canvas), app (obsidian rail)
 public/bear/               — 4 Dr. Bear SVG poses (~2KB each)
 public/sw.js               — service worker (precache shell + fonts + bears; /api/ & /queue/ never cached)
@@ -222,7 +231,9 @@ public/sw.js               — service worker (precache shell + fonts + bears; /
 
 **Draw page:** `bubble-title`, `bubble-text`, `bs-level/dot/label`, `bs-waiting/scheduled/wait`, `lq-serving/next-up`, `sheet-bs-*`, `bs-chart`, `bs-chart-hours`, `draw-button`, `gps-status`, `error-box`, `resume-card`
 
-**Ticket page:** `ticket-card`, `room-card`, `completed-card`, `missed-card`, `state-badge`, `ticket-number`, `ws-status/text`, `last-updated`, `chip-outer/inner`, `bubble-title/text`, `bear-pose`, `travel-pill`, `waiting-ahead/engaged-count/waiting-total`, `focus-ahead/engaged/waiting`, `checkin-section/button`, `departure-banner`, `qr-image`, `notify-button`
+**Ticket page:** `ticket-card`, `room-card`, `completed-card`, `missed-card`, `state-badge`, `ticket-number`, `ws-status/text`, `last-updated`, `chip-outer/inner`, `bubble-title/text`, `bear-pose`, `travel-pill`, `waiting-ahead/engaged-count/waiting-total`, `focus-ahead/engaged/waiting`, `checkin-section/button`, `departure-banner`, `qr-image`, `notify-button`, `feedback-card/form/stars`, `sheet-queue`, `sheet-gps`, `sheet-qr`, `sheet-extras`
+
+**Staff views:** `announcements.index` (filter tabs, search, CRUD actions), `feedback.index` (date range, rating filter, distribution, comments, CSV export)
 
 **Tests** depend on strings: `Viva Demo GPS Toggle`, `Simulated 2.8 km`, `Simulated 45 m`, `Back to queue`, `skeleton` — don't remove.
 
@@ -239,6 +250,8 @@ public/sw.js               — service worker (precache shell + fonts + bears; /
 7. **`APP_DEMO_MODE=true`** in viva production; set `false` for real patients (bypasses geofence)
 8. **`RedirectTicketHost` middleware** must stay global — the ticket app instance has no good DB (regional latency); it only serves (redirect +) static assets
 9. **Wasmer token `wap_417be...`** — don't commit to repo; it lives in `app.yaml` / `app-ticket.yaml` (gitignored)
+10. **Feedback is strictly anonymous** — never display patient names, ticket numbers, or phones in the analytics or CSV export
+11. **The `/system/migrate` endpoint has been REMOVED** — for future remote migrations, re-add it temporarily or run `php artisan migrate --force` from inside the Wasmer instance (the DB restricts external IPs)
 
 ---
 
@@ -246,13 +259,14 @@ public/sw.js               — service worker (precache shell + fonts + bears; /
 
 | Issue | Status | Notes |
 |---|---|---|
-| `main` branch behind 22 commits | Not merged yet | Once user confirms: `git checkout main && git merge feature/departure-alert-busyness` |
+| `main` branch behind all recent work | Not merged yet | Once user confirms: `git checkout main && git merge feature/announcements-feedback` |
 | Wasmer Hobby plan: no region control | Workaround active | careq-ticket = DB-free redirector; upgrade Pro or contact support to move region to fix fully |
+| Remote DB: external IP access denied | Workaround active | Use `/system/migrate` endpoint (temporarily re-add), or run migrations from inside Wasmer |
 | PWA layer `backdrop-blur` | Skipped | Low-end device perf rule (DESIGN.md §15.1) — use solid frosted |
 | Real web push | Not built | Notifications only work while page is open; add VAPID web push for future work |
 | BM/EN localization | Not built | Strings use `__()` (EN); add `lang/ms/` for future |
-| CSV audit log export | Not built | Future work (Gemini review Phase 3) |
 | `single_concurrency` scaling | Removed | Caused request starvation; default placement now concurrent |
+| Feedback CSV has no ticket_number | By design | Strict anonymity — never expose patient identifiers |
 
 ---
 
@@ -260,7 +274,7 @@ public/sw.js               — service worker (precache shell + fonts + bears; /
 
 ```powershell
 # Tests
-php artisan test --compact                          # 89 tests, ~40s (SQLite memory)
+php artisan test --compact                          # 97 tests, ~30s (SQLite memory)
 
 # Build frontend
 npm run build
@@ -275,7 +289,11 @@ $token = 'wap_417be4e3502c46dcb5f477975b6efb74b39d1493d32a44ecbb273a565cab1e00'
 
 # Post-deploy verification
 curl.exe -s "https://careq-dashboard.wasmer.app/api/pwa/clinics/1/busyness"
+curl.exe -s "https://careq-dashboard.wasmer.app/api/pwa/clinics/1/announcements"
 curl.exe -s -o NUL -w "%{http_code}" "https://careq-ticket.wasmer.app/"     # 302 → careq-dashboard/queue
+
+# Remote migration (if needed — re-add the /system/migrate endpoint temporarily)
+# Or: run from inside the Wasmer instance (DB restricts external IPs)
 ```
 
 ---
@@ -283,16 +301,20 @@ curl.exe -s -o NUL -w "%{http_code}" "https://careq-ticket.wasmer.app/"     # 30
 ## 10. Viva Verification (checklist)
 
 ```
-1.  ▶  careq-dashboard.wasmer.app/queue           — Dr. Bear waving + bubble + Quiet + sticky bar
+1.  ▶  careq-dashboard.wasmer.app/queue           — Dr. Bear waving + bubble + Quiet + sticky bar + announcements banner
 2.  ▶  GPS toggle → "Simulated 2.8 km" → Draw      — scheduled ticket + "Almost there" + travel pill + sticky check-in
 3.  ▶  GPS toggle → "Simulated 45 m" → Check In    — waiting + "You're next!" + big AHEAD number
 4.  ▶  Staff → Call to Room                       — green room card + PROCEED TO ROOM X + vibrate + chime
-5.  ▶  Staff → Finish Session                     — mint card + Dr. Bear waving + Draw New Ticket
-6.  ▶  Walk-in modal                              — Register Walk-in (Counter) → name + phone → accessible modal
-7.  ▶  Admin settings                             — admin login → Admin link on sidebar → clinic/rooms/staff
-8.  ▶  Busyness card                              — Popular-Times card with current hour coral
-9.  ▶  Departure alert                            — draw remote + queue nearly empty → immediate alert
-10. ▶  QR restore                                 — scan QR → ticket page on another device (device adopts session)
+5.  ▶  Staff → Finish Session                     — mint card + Dr. Bear waving + Draw New Ticket + feedback stars appear
+6.  ▶  Patient → Submit feedback (5 stars + comment) — stars + text → 201 Created
+7.  ▶  Walk-in modal                              — Register Walk-in (Counter) → name + phone → accessible modal
+8.  ▶  Staff → Announcements page                 — CRUD + filters + severity badges + toggle
+9.  ▶  Staff → Feedback analytics                 — star distribution + anonymous comments + CSV export
+10. ▶  PWA → Announcements banner                 — shows active announcements, dismissible, paginated
+11. ▶  Admin settings                             — admin login → Admin link → clinic/rooms/staff (read-only)
+12. ▶  Busyness card                              — Popular-Times card with current hour coral
+13. ▶  Departure alert                            — draw remote + queue nearly empty → amber "Time to Leave Now" banner
+14. ▶  QR restore                                 — scan QR → ticket page on another device (device adopts session)
 ```
 
 ---
