@@ -202,6 +202,8 @@ class ClinicDemoSeeder extends Seeder
                         $freeRooms = $rooms;
                     }
 
+                    $room = $freeRooms->random();
+
                     try {
                         $this->stateMachine->transition(
                             ticket: $ticket,
