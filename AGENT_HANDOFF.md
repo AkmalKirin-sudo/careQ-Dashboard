@@ -1,21 +1,21 @@
 # CareQ — Agent Handoff Document
 
-> **Dibina oleh:** AI coding agent (OpenCode + GLM)
-> **Tarikh:** 26 Disember 2026
+> **Built by:** AI coding agent (OpenCode + GLM)
+> **Date:** 26 December 2026
 > **Repo:** `C:\laragon\www\careq_system` · GitHub `AkmalKirin-sudo/careQ-Dashboard`
-> **Lokasi Live:** https://careq-dashboard.wasmer.app (utama) · https://careq-ticket.wasmer.app (redirector)
+> **Live:** https://careq-dashboard.wasmer.app (main) · https://careq-ticket.wasmer.app (redirector)
 
 ---
 
-## 1. Apa Sistem Ini
+## 1. What the System Is
 
-**CareQ** ialah FYP (Final Year Project): sistem giliran pesakit luar (outpatient) ber-geofence untuk klinik kesihatan awam Malaysia (*Klinik Kesihatan*).
+**CareQ** is a Final Year Project: a geofenced outpatient queue system for Malaysian public clinics (*Klinik Kesihatan*).
 
 - **Stack:** Laravel 13 (PHP 8.3), MySQL (Wasmer managed, `fr-roub1`), Tailwind CSS v4, Alpine.js, Chart.js, Laravel Echo + Pusher (ap1), PWA (service worker + manifest)
-- **Seni bina modular monolith:** satu repo, dua app Wasmer (staff dashboard + patient PWA redirector)
-- **89 ujian / 536 assertion** — semua lulus
+- **Modular monolith:** one repo, two Wasmer apps (staff dashboard + patient PWA redirector)
+- **89 tests / 536 assertions** — all passing
 
-### Aliran teras
+### Core flow
 
 ```
 Draw Ticket (geofence 5 km verified) → scheduled
@@ -25,25 +25,25 @@ Draw Ticket (geofence 5 km verified) → scheduled
                     ↘ No-Show/Timeout → missed
 ```
 
-FSM 5-state (`scheduled`, `waiting`, `engaged`, `completed`, `missed`) — **jangan tambah/ubah state atau FIFO ordering `sequence_number`**.
+FSM 5-state (`scheduled`, `waiting`, `engaged`, `completed`, `missed`) — **do not add/change states or FIFO `sequence_number` ordering**.
 
 ---
 
-## 2. Struktur Branch
+## 2. Branch Structure
 
 | Branch | Status |
 |---|---|
-| `main` | Versi lama — belum digabungkan (merge) |
-| `design` | Reka bentuk (Redesign) bento + DESIGN.md v2 (digabungkan dalam feature branch) |
-| `feature/departure-alert-busyness` | **Branch semasa — semua kerja terkini** (22 komitmen (commit) di hadapan (ahead of) `main`, 58 fail, +3832 baris) |
+| `main` | Old version — not merged yet |
+| `design` | Bento redesign + DESIGN.md v2 (merged into feature branch) |
+| `feature/departure-alert-busyness` | **Current branch — all recent work** (22 commits ahead of `main`, 58 files, +3832 lines) |
 
-**Penting:** sistem langsung (live) berjalan pada branch `feature/departure-alert-busyness`. Penggabungan (merge) ke `main` belum dibuat — pengguna belum memutuskan.
+**Important:** the live system runs on `feature/departure-alert-busyness`. Merge to `main` has not been done — the user hasn't decided yet.
 
 ---
 
-## 3. Fail Konfigurasi Wasmer
+## 3. Wasmer Config Files
 
-**`app.yaml`** (dashboard, instance pantas OVH Perancis dekat DB) — GITIGNORED (ada APP_KEY + DB password):
+**`app.yaml`** (dashboard, fast OVH France instance near DB) — GITIGNORED (has APP_KEY + DB password):
 
 ```yaml
 kind: wasmer.io/App.v0
@@ -71,7 +71,7 @@ regions:
 app_id: da_nzrI7tJUaDP7
 ```
 
-**`app-ticket.yaml`** (redirector DB-free) — juga GITIGNORED:
+**`app-ticket.yaml`** (DB-free redirector) — also GITIGNORED:
 
 ```yaml
 kind: wasmer.io/App.v0
@@ -79,222 +79,222 @@ name: careq-ticket
 owner: akmalkirin-sudo
 package: .
 env:
-  # Sama seperti app.yaml TAPI:
+  # Same as app.yaml BUT:
   APP_URL: https://careq-ticket.wasmer.app
-  SESSION_DRIVER: array      # redirect path tak sentuh DB
+  SESSION_DRIVER: array      # redirect path never touches the DB
   CACHE_STORE: array
 regions:
   - fr-roub1
 app_id: da_nkPI5tJUNW5q
 ```
 
-**Penyediaan Semula Wasmer (Deploy):**
+**Wasmer Deploy:**
 ```powershell
-$token = 'wap_417be4e3502c46dcb5f477975b6efb74b39d1493d32a44ecbb273a565cab1e00'  # token baharu Dec 26 (token lama tamat tempoh)
+$token = 'wap_417be4e3502c46dcb5f477975b6efb74b39d1493d32a44ecbb273a565cab1e00'  # fresh token Dec 26 (old token expired)
 $wasmer = "C:\Program Files (x86)\Wasmer\bin\wasmer.exe"
 & $wasmer deploy --non-interactive --publish-package --token $token --path app.yaml
 & $wasmer deploy --non-interactive --publish-package --token $token --path app-ticket.yaml
 ```
 
-**Migrasi/Seeder jarak jauh (remote):**
+**Remote Migrate/Seeder:**
 ```powershell
 $env:DB_HOST='db.fr-roub1.bengt.wasmernet.com'; $env:DB_PORT='20184'; $env:DB_DATABASE='db_4cac6441'; $env:DB_NAME='db_4cac6441'; $env:DB_USERNAME='user_f3580909'; $env:DB_PASSWORD='pw_A4yufZ2nOvA2wC6FuXdHpeOuOewyYvYF'; $env:MYSQL_SSL_VERIFY_OFF='true'
 php artisan migrate --force
-php artisan db:seed --class=ClinicDemoSeeder --force   # jalankan sebelum setiap demo (tiket adalah terikat pada tarikh/takrif)
+php artisan db:seed --class=ClinicDemoSeeder --force   # run before every demo (tickets are date-scoped)
 ```
 
-**Akaun demo:** `staff@careq.test` / `password` (staf) · `admin@careq.test` / `password` (pentadbir, boleh membatalkan (void) + halaman tetapan (settings page))
+**Demo accounts:** `staff@careq.test` / `password` (staff) · `admin@careq.test` / `password` (admin, can void + settings page)
 
 ---
 
-## 4. Seni Bina Domain
+## 4. Domain Architecture
 
-### Entiti (6, akurat ERD)
+### Entities (6, ERD-conformant)
 
-| Model | Kunci (Key) |
+| Model | Key fields |
 |---|---|
 | `Clinic` | name, code, lat/lon, `outer_radius_m` (5 km), `inner_radius_m` (100 m), `moh_wait_target_mins` (60) |
-| `Patient` | full_name, phone, `session_token` (UUID = identiti peranti, tiada akaun) |
-| `QueueTicket` | uuid (token keupayaan (capability)), `ticket_number` (A-xxx), `sequence_number` (kaunter atomik harian FIFO), `queue_date`, `state` (enum FSM), `source` (online/walk_in), geofence boolean, `initial_distance_m`, `estimated_travel_mins`, `departure_alert_sent_at`, `room_id`, cap masa (timestamps) |
+| `Patient` | full_name, phone, `session_token` (UUID = device identity, no accounts) |
+| `QueueTicket` | uuid (capability token), `ticket_number` (A-xxx), `sequence_number` (daily atomic FIFO counter), `queue_date`, `state` (FSM enum), `source` (online/walk_in), geofence booleans, `initial_distance_m`, `estimated_travel_mins`, `departure_alert_sent_at`, `room_id`, timestamps |
 | `ConsultationRoom` | clinic_id, room_number, `status` (available/occupied) |
-| `TicketStateLog` | log audit (audit trail) penuh — hanya transisi FSM, tidak sekali-kali (never) diubah oleh ciri (feature) selain FSM |
+| `TicketStateLog` | full FSM audit trail — only FSM transitions, never touched by non-FSM features |
 | `User` | role (admin/staff/doctor), clinic_id |
 
-### Perkhidmatan (Services)
+### Services
 
-| Fail | Tanggungjawab |
+| File | Responsibility |
 |---|---|
-| `QueueStateMachineService` | Enjin FSM: `issueTicket` (lockForUpdate + kaunter atomik unik), `transition` (guard: penghuni bilik (room occupancy) + geofence dalaman untuk pesakit), `ticketsForDashboard`, penyiaran (broadcast) + re-evaluasi alert keberangkatan (departure alert) untuk peristiwa (events) memajukan barisan giliran (queue-advancing events) |
-| `GeofenceService` | Haversine `distanceToClinic`, `verify`, `markVerified` (koordinat GPS mentah dibuang segera — hanya boolean disimpan), `coordinatesOffsetFrom` statik |
-| `QueueEstimatorService` | Purata masa perkhidmatan (minimum 3 sampel atau sandaran 10 minit), bilik aktif, anggaran perjalanan (25 km/j bandar), anggaran menunggu (FIFO / bilik × masa perkhidmatan), `getBusynessSnapshot` (tiada PII langsung) |
-| `DepartureAlertService` | Penilai "Leave Now": tiket dijadwalkan + jarak > inner → jika wait ≤ travel + buffer → one-shot latch (kemas kini bersyarat/kemas kini bersyarat) + penyiaran `DepartureAlertTriggered` |
+| `QueueStateMachineService` | FSM engine: `issueTicket` (lockForUpdate + atomic unique counter), `transition` (guards: room occupancy + inner geofence for patients), `ticketsForDashboard`, broadcast + departure alert re-eval for queue-advancing events |
+| `GeofenceService` | Haversine `distanceToClinic`, `verify`, `markVerified` (raw GPS discarded immediately — only booleans persisted), static `coordinatesOffsetFrom` |
+| `QueueEstimatorService` | Service mean (min 3 samples or 10 min fallback), active rooms, travel estimate (25 km/h urban), wait estimate (FIFO / rooms × service), `getBusynessSnapshot` (zero PII) |
+| `DepartureAlertService` | "Leave Now" evaluator: scheduled + distance > inner → if wait ≤ travel + buffer → one-shot latch (conditional update) + broadcast `DepartureAlertTriggered` |
 
-### Kawalan (Controllers)
+### Controllers
 
-| Fail | Laluan (Routes) |
+| File | Routes |
 |---|---|
-| `Api\PatientPwaController` | `POST /api/pwa/tickets/draw` (rakam jarak skalar, GPS dibuang), `GET /api/pwa/tickets/{uuid}`, `GET /api/pwa/clinics/{clinic}/busyness`, `POST /check-in`, `POST /demo-check-in` (persetujuan staf (staff attestation)) |
-| `PatientPwaController` | Halaman PWA: `/queue` (lukis), `/queue/ticket/{uuid}`, `/pwa-offline` |
-| `StaffDashboardController` | `/dashboard`, `POST /queue/simulate`, `POST /queue/walk-in`, tindakan tiket (call/finish/timeout/no-show/void), `GET /dashboard/data`, `GET /queue/logs`, `GET /admin/settings` (khusus pentadbir) |
+| `Api\PatientPwaController` | `POST /api/pwa/tickets/draw` (records scalar distance, GPS discarded), `GET /api/pwa/tickets/{uuid}`, `GET /api/pwa/clinics/{clinic}/busyness`, `POST /check-in`, `POST /demo-check-in` (staff attestation) |
+| `PatientPwaController` | PWA pages: `/queue` (draw), `/queue/ticket/{uuid}`, `/pwa-offline` |
+| `StaffDashboardController` | `/dashboard`, `POST /queue/simulate`, `POST /queue/walk-in`, ticket actions (call/finish/timeout/no-show/void), `GET /dashboard/data`, `GET /queue/logs`, `GET /admin/settings` (admin-only) |
 
 ### Middleware
 
-- **`RedirectTicketHost`** (global): hos `careq-ticket.*` = redirector tanpa-DB — setiap laluan bukan statik → 302 ke `careq-dashboard.wasmer.app` (path dipelihara; instance jauh dari DB, rancangan Hobby Wasmer tidak mempunyai kawalan rantau (region)). Aset statik (icons/fonts/manifest/sw/build) disajikan terus.
-- `throttle:20,1` (lukis), `throttle:30,1` (check-in), `throttle:60,1` (busyness/status)
+- **`RedirectTicketHost`** (global): `careq-ticket.*` host = DB-free redirector — every non-static path → 302 to `careq-dashboard.wasmer.app` (path preserved; the instance is far from the DB, Hobby plan offers no region control). Static assets (icons/fonts/manifest/sw/build) served directly.
+- `throttle:20,1` (draw), `throttle:30,1` (check-in), `throttle:60,1` (busyness/status)
 
 ---
 
-## 5. Ciri (Features) Terbina (kronologi terbalik)
+## 5. Features Built (reverse chronological)
 
-### Fasa 2+ (Dis 20-26, branch `feature/departure-alert-busyness`)
+### Phase 2+ (Dec 20-26, branch `feature/departure-alert-busyness`)
 
-1. **Reka bentuk semula (redesign) PWA Dr. Bear** (`design (1).md`):
-   - 4 pose SVG beruang (wave/pin/thumbs/point) di `public/bear/`
-   - Gelembung ucapan = saluran status (ralat (errors) tiada banner; aria-live)
-   - Belanjangan tinggi tanpa tatal (no-scroll): Rumah 635px / Tiket 564-604px
-   - Bottom sheets: Live Queue, GPS demo (+ Demo Check-In di tiket), QR, Extras
-   - Bar tindakan melekat (Sticky action bar) (dilepaskan semasa papan kekunci dibuka)
-   - Fokus menunggu (Waiting focus): "Ahead of you" sebagai nombor terbesar (32px)
-   - Kad panggilan bilik (Room call): gradien hijau `#065F46→#047857`, `PROCEED TO ROOM X` 26px
-   - Pil GPS demo runtuh (36px) menunjukkan mod aktif
+1. **Dr. Bear PWA redesign** (`design (1).md`):
+   - 4 hand-coded bear SVG poses (wave/pin/thumbs/point) in `public/bear/`
+   - Speech bubble = status channel (errors need no banner; aria-live)
+   - No-scroll height budgets: Home 635px / Ticket 564-604px
+   - Bottom sheets: Live Queue, GPS demo (+ Demo Check-In on ticket), QR, Extras
+   - Sticky action bar (released while keyboard open)
+   - Waiting focus: "Ahead of you" as the biggest number (32px)
+   - Room call card: green gradient `#065F46→#047857`, `PROCEED TO ROOM X` 26px
+   - Collapsed GPS demo pill (36px) showing the active mode
 
-2. **Kajian semula (review) Gemini — semua 6 pepijat (defect) dibaiki:**
-   - Kontras sidebar 1:1 → slate-300 (>10:1)
-   - Lupapan (overflow) header 30px → KPI keluar dari bar melekat
-   - `window.prompt()` walk-in → modal aksesibiliti (focus trap + Escape + validation)
-   - RBAC: halaman `GET /admin/settings` (khusus pentadbir, hanya-baca (read-only): klinik/geofence/bilik/staf)
-   - `APP_DEMO_MODE` config gate (GPS simulator, butang Demo Check-In)
-   - Pendaftaran awam (Public registration) dilumpuhkan (404), tajuk log masuk (login title), placeholder
+2. **Gemini review — all 6 defects fixed:**
+   - Sidebar 1:1 contrast → slate-300 (>10:1)
+   - Header 30px overflow → KPIs moved out of the sticky bar
+   - `window.prompt()` walk-in → accessible modal (focus trap + Escape + validation)
+   - RBAC: `GET /admin/settings` page (admin-only, read-only: clinic/geofence/rooms/staff)
+   - `APP_DEMO_MODE` config gate (GPS simulator, Demo Check-In button)
+   - Public registration disabled (404), login title, placeholder
 
-3. **Isyarat Keberangkatan (Departure Alert)** — "Leave Now":
-   - `initial_distance_m` + `estimated_travel_mins` dirakam pada masa lukis (GPS dibuang segera)
-   - Trigger: wait ≤ travel + buffer(5) → latch one-shot `departure_alert_sent_at` → siaran (broadcast) `DepartureAlertTriggered` pada `ticket.{uuid}`
-   - Hook selepas call/finish/no-show/timeout (di luar transaksi, try/catch — tidak akan gagalkan FSM)
-   - PWA: banner ambar (amber banner) + vibrate + chime + notification
+3. **Departure Alert ("Leave Now"):**
+   - `initial_distance_m` + `estimated_travel_mins` recorded at draw (GPS discarded immediately)
+   - Trigger: wait ≤ travel + buffer(5) → one-shot latch `departure_alert_sent_at` → broadcast `DepartureAlertTriggered` on `ticket.{uuid}`
+   - Hook after call/finish/no-show/timeout (outside transaction, try/catch — can never fail the FSM)
+   - PWA: amber banner + vibrate + chime + notification
 
-4. **Status Kesibakan Awam (Public Busyness):**
-   - `GET /api/pwa/clinics/{clinic}/busyness` — tahap Quiet/Moderate/Busy, kiraan (counts), anggaran (estimates), carta tiba per jam (hourly arrivals), **tiada PII**
-   - Kad status PWA: badge tahap, 3 cip, carta Popular-Times mini, segar semula ikut klinik + Echo (debounce 1.5s) + poll 60s
+4. **Public Busyness:**
+   - `GET /api/pwa/clinics/{clinic}/busyness` — Quiet/Moderate/Busy tier, counts, estimates, hourly arrivals chart, **zero PII**
+   - PWA status card: level badge, 3 chips, Popular-Times mini chart, refresh per clinic + Echo (debounced 1.5s) + 60s poll
 
-### Fasa Reka Bentuk (Design) (Dis 13-15, branch `design` — kini digabungkan dalam feature)
+### Design Phase (Dec 13-15, branch `design` — now merged into feature)
 
-5. **Reka bentuk semula sepenuhnya DESIGN.md v2:** bento dashboard, rail nav obsidian, kad gradien hero + sparkline, cincin (ring) MOH, pil state 5 warna + ikon, fon Plus Jakarta Sans di-host sendiri (self-hosted, 10 woff2, ~110KB), kad tiket PWA + busyness, sw.js precache
-6. **Penghuni bilik (Room occupancy guard):** FSM menolak CallToRoom ke bilik yang diduduki (locked-row, race-safe) + dropdown menyatakan "— in use"
-7. **Penghad kelaparan penyegaran semula (Auto-refresh race condition):** generation guard monotonic (respons basi (stale) tidak boleh membatalkan (overwrite) yang segar)
-8. **Pembersihan (Polish):** dropdown gaya pil, angka tengah mutlak (dead-center) cincin MOH, analitik ikut jam klinik Malaysia (puncak (bug UTC)→ carta kosong), susunan tab semula, butang dalam baris tiket, zon waktu (timezone) ucapan, state pill PWA
+5. **Full DESIGN.md v2 redesign:** bento dashboard, obsidian nav rail, hero gradient card + sparkline, MOH ring, 5-color state pills + icons, Plus Jakarta Sans self-hosted (10 woff2, ~110KB), PWA ticket card + busyness, sw.js precache
+6. **Room occupancy guard:** FSM rejects CallToRoom into an occupied room (locked-row, race-safe) + dropdown marks "— in use"
+7. **Auto-refresh race condition:** monotonic generation guard (stale responses can't overwrite fresh state)
+8. **Polish:** pill-style dropdowns, MOH ring dead-center number, analytics in Malaysian clinic hours (fixed UTC bug → charts were empty), tab order restored, buttons inside ticket strip, greeting timezone, PWA state pills
 
-### Fasa 2 (Dis 12, branch `main`/`design`)
+### Phase 2 (Dec 12, branches `main`/`design`)
 
-9. **Kemas kini masuk walk-in (Walk-in check-in)** (staf di kaunter, tanpa pemalsuan flag GPS):
-   - `source` kolum (online/walk_in), FSM membenarkan `CheckIn` oleh `actorType=staff` sebagai persetujuan fizikal
-   - Badge lavender Walk-in (bukan cip GPS palsu)
-   - Modal aksesibiliti (Accessible modal) (focus trap, validation)
-10. **Semak masuk demo (Demo Check-In (Skip GPS))**: pelayan mensimulasikan 40 m (geofence sebenar + FSM masih berjalan)
-11. **Pratetap GPS viva** sentiasa kelihatan + togol QR cross-device (peranti silang) (sesi tanpa nama mengambil alih (anonymous session adopt))
+9. **Walk-in check-in** (staff at counter, no GPS flag faking):
+   - `source` column (online/walk_in), FSM allows `CheckIn` by `actorType=staff` as physical attestation
+   - Lavender Walk-in badge (not fake GPS chips)
+   - Accessible modal (focus trap, validation) replacing `window.prompt`
+10. **Demo Check-In (Skip GPS)**: server simulates 40 m (real geofence + FSM still run)
+11. **Viva GPS presets** always visible + QR cross-device restore (anonymous session adopt)
 
-### Fasa 1.5 (Dis 12)
+### Phase 1.5 (Dec 12)
 
-12. **API geofence** `POST /api/tickets/{uuid}/location` + integrasi Pusher
+12. **Geofence API** `POST /api/tickets/{uuid}/location` + Pusher integration
 
-### Fasa 1 (Dis 8-12)
+### Phase 1 (Dec 8-12)
 
-13. **FSM enjin** + audit log + RBAC + void tikit (tiket) (admin, hanya-baca (soft-delete)) + ERD (6 entiti)
+13. **FSM engine** + audit log + RBAC + void tickets (admin, soft-delete) + ERD (6 entities)
 
 ---
 
-## 6. PPA & UI
+## 6. PWA & UI
 
-### Struktur fail hadapan (Frontend)
+### Frontend file structure
 
 ```
-resources/js/pwa.js        — logik PWA pesakit (draw, ticket, sheets, bear bubble, GPS demo, Echo subs, chime)
-resources/js/dashboard.js  — JS papan pemuka (papan pemuka) staff (KPIs, carta, tindakan, modal walk-in, generation guard)
-resources/css/app.css      — token reka bentuk (design tokens) (CSS vars §15.1) + komponen (bear-bubble, sheet, sticky-bar, room-card, skeleton)
+resources/js/pwa.js        — patient PWA logic (draw, ticket, sheets, bear bubble, GPS demo, Echo subs, chime)
+resources/js/dashboard.js  — staff dashboard JS (KPIs, charts, actions, walk-in modal, generation guard)
+resources/css/app.css      — design tokens (CSS vars §15.1) + components (bear-bubble, sheet, sticky-bar, room-card, skeleton)
 resources/css/fonts.css    — @font-face Plus Jakarta Sans (self-hosted 10 woff2)
-resources/views/patient/   — draw, ticket, offline (Dr. Bear setiap peringkat)
+resources/views/patient/   — draw, ticket, offline (Dr. Bear per stage)
 resources/views/staff/     — dashboard, logs, settings (admin)
 resources/views/layouts/   — pwa (gradient canvas), app (obsidian rail)
-public/bear/               — 4 pose SVG Dr. Bear (~2KB setiap satu)
-public/sw.js               — service worker (precache shell + fonts + bears; /api/ & /queue/ tidak pernah dicache)
+public/bear/               — 4 Dr. Bear SVG poses (~2KB each)
+public/sw.js               — service worker (precache shell + fonts + bears; /api/ & /queue/ never cached)
 ```
 
-### Kontrak ID penting (JS↔Blade)
+### Critical ID contracts (JS↔Blade)
 
-**Halaman lukis (Draw):** `bubble-title`, `bubble-text`, `bs-level/dot/label`, `bs-waiting/scheduled/wait`, `lq-serving/next-up`, `sheet-bs-*`, `bs-chart`, `bs-chart-hours`, `draw-button`, `gps-status`, `error-box`, `resume-card`
+**Draw page:** `bubble-title`, `bubble-text`, `bs-level/dot/label`, `bs-waiting/scheduled/wait`, `lq-serving/next-up`, `sheet-bs-*`, `bs-chart`, `bs-chart-hours`, `draw-button`, `gps-status`, `error-box`, `resume-card`
 
-**Halaman tiket (Ticket):** `ticket-card`, `room-card`, `completed-card`, `missed-card`, `state-badge`, `ticket-number`, `ws-status/text`, `last-updated`, `chip-outer/inner`, `bubble-title/text`, `bear-pose`, `travel-pill`, `waiting-ahead/engaged-count/waiting-total`, `focus-ahead/engaged/waiting`, `checkin-section/button`, `departure-banner`, `qr-image`, `notify-button`
+**Ticket page:** `ticket-card`, `room-card`, `completed-card`, `missed-card`, `state-badge`, `ticket-number`, `ws-status/text`, `last-updated`, `chip-outer/inner`, `bubble-title/text`, `bear-pose`, `travel-pill`, `waiting-ahead/engaged-count/waiting-total`, `focus-ahead/engaged/waiting`, `checkin-section/button`, `departure-banner`, `qr-image`, `notify-button`
 
-**Ujian (Tests)** bergantung pada rentetan (strings): `Viva Demo GPS Toggle`, `Simulated 2.8 km`, `Simulated 45 m`, `Back to queue`, `skeleton` — jangan padam.
-
----
-
-## 7. Zon Bahaya (Guardrails — JANGAN langgar)
-
-1. **Jangan tambah/ubah 5 state FSM** atau FIFO `sequence_number`
-2. **Jangan simpan GPS (lat/lon) mentah** — hanya jarak skalar + boolean
-3. **Walk-in (`source=walk_in`)** tidak mempunyai jarak → dikecualikan daripada alert keberangkatan (departure alerts) secara struktur (structurally)
-4. **Tiada API perutean (routing) AI/luaran (paid)** — semua pengiraan adalah deterministik, sisi pelayan (server-side)
-5. **`config/careq.php`** mempunyai semua penalaan (tuning): masa_perkhidmatan_lalai (default_service_mins), kelajuan_perjalanan (travel speed), penampan (buffer), ambang kesibakan (busyness thresholds)
-6. **`ticket_state_logs`** adalah khusus untuk transisi FSM — ciri (feature) selain FSM tidak menulis log ke sini
-7. **`APP_DEMO_MODE=true`** dalam produksi viva; tetapkan kepada `false` untuk pesakit sebenar (bypass (bypass) geofence)
-8. **`RedirectTicketHost` middleware** mesti kekal global — instance app tiket (ticket app) tidak mempunyai DB yang baik (latency serantau (regional)); hanya mempunyai (redirect +) aset statik (static assets)
-9. **Token Wasmer `wap_417be...`** — jangan commit ke repo; simpan dalam `app.yaml` / `app-ticket.yaml` (diabaikan oleh git/gitignored)
+**Tests** depend on strings: `Viva Demo GPS Toggle`, `Simulated 2.8 km`, `Simulated 45 m`, `Back to queue`, `skeleton` — don't remove.
 
 ---
 
-## 8. Isu Diketahui (Known Issues) & Had
+## 7. Danger Zone (Guardrails — DO NOT VIOLATE)
 
-| Isu | Status | Catatan |
+1. **Don't add/change the 5 FSM states** or FIFO `sequence_number`
+2. **Don't store raw GPS (lat/lon)** — only scalar distance + booleans
+3. **Walk-ins (`source=walk_in`)** carry no distance → structurally excluded from departure alerts
+4. **No external routing/AI APIs** — all calculations are deterministic, server-side
+5. **`config/careq.php`** has all tuning: default_service_mins, travel speed, buffer, busyness thresholds
+6. **`ticket_state_logs`** is FSM-only — non-FSM features never write to it
+7. **`APP_DEMO_MODE=true`** in viva production; set `false` for real patients (bypasses geofence)
+8. **`RedirectTicketHost` middleware** must stay global — the ticket app instance has no good DB (regional latency); it only serves (redirect +) static assets
+9. **Wasmer token `wap_417be...`** — don't commit to repo; it lives in `app.yaml` / `app-ticket.yaml` (gitignored)
+
+---
+
+## 8. Known Issues & Limitations
+
+| Issue | Status | Notes |
 |---|---|---|
-| `main` branch ketinggalan 22 komitmen (commits) | Belum digabungkan (merge) | Sebaik sahaja pengguna mengesahkan, `git checkout main && git merge feature/departure-alert-busyness` |
-| Rancangan (plan) Hobby Wasmer: tiada kawalan rantau (region control) | Sekitaran (Workaround) aktif | careq-ticket = redirector tanpa-DB; naik taraf (upgrade) Pro atau minta sokongan (support) untuk memindahkan rantau (region) untuk betulkan sepenuhnya |
-| Lapisan PWA `backdrop-blur` | Diketepikan (Diketepikan) |Peraturan prestasi (perf rule) peranti hujung rendah (low-end device) (DESIGN.md §15.1) — gunakan frosted pepejal (solid frosted) |
-| Web push sebenar (sebenar (real) push sebenar) | Belum dibina | Notifikasi hanya berfungsi semasa halaman dibuka; Tambah (Add) web push VAPID untuk ciri masa depan (future work) |
-| BM/EN localization | Belum dibina | Rentetan (Strings) menggunakan `__()` (EN); Tambah `lang/ms/` untuk masa depan (future) |
-| CSV eksport log audit | Belum dibina | Masa depan (Future work) (kajian semakan (review) Gemini Fasa (Phase) 3) |
-| `single_concurrency` scaling | Dibuang | Menyebabkan kebuluran (starvation) permintaan (request starvation); Penempatan (deployment) lalai (default) kini serentak (concurrent) |
+| `main` branch behind 22 commits | Not merged yet | Once user confirms: `git checkout main && git merge feature/departure-alert-busyness` |
+| Wasmer Hobby plan: no region control | Workaround active | careq-ticket = DB-free redirector; upgrade Pro or contact support to move region to fix fully |
+| PWA layer `backdrop-blur` | Skipped | Low-end device perf rule (DESIGN.md §15.1) — use solid frosted |
+| Real web push | Not built | Notifications only work while page is open; add VAPID web push for future work |
+| BM/EN localization | Not built | Strings use `__()` (EN); add `lang/ms/` for future |
+| CSV audit log export | Not built | Future work (Gemini review Phase 3) |
+| `single_concurrency` scaling | Removed | Caused request starvation; default placement now concurrent |
 
 ---
 
-## 9. Arahan Pantas
+## 9. Quick Commands
 
 ```powershell
-# Ujian (Tests)
-php artisan test --compact                          # 89 ujian (tests), ~40s (SQLite memory)
+# Tests
+php artisan test --compact                          # 89 tests, ~40s (SQLite memory)
 
-# Bina (Build) hadapan (frontend)
+# Build frontend
 npm run build
 
-# Jalankan tempatan (Run local) (MySQL Laragon mesti hidup)
+# Run local (MySQL Laragon must be running)
 php artisan serve --port=8000
 
-# Deploy kedua-dua aplikasi (Deploy both apps)
+# Deploy both apps
 $token = 'wap_417be4e3502c46dcb5f477975b6efb74b39d1493d32a44ecbb273a565cab1e00'
 & "C:\Program Files (x86)\Wasmer\bin\wasmer.exe" deploy --non-interactive --publish-package --token $token --path app.yaml
 & "C:\Program Files (x86)\Wasmer\bin\wasmer.exe" deploy --non-interactive --publish-package --token $token --path app-ticket.yaml
 
-# Pengesihan (Verification) pasca-deploy (post-deploy)
+# Post-deploy verification
 curl.exe -s "https://careq-dashboard.wasmer.app/api/pwa/clinics/1/busyness"
 curl.exe -s -o NUL -w "%{http_code}" "https://careq-ticket.wasmer.app/"     # 302 → careq-dashboard/queue
 ```
 
 ---
 
-## 10. Pengesihan Semula Viva (Viva) (senarai semak (checklist))
+## 10. Viva Verification (checklist)
 
 ```
-1.  ▶  careq-dashboard.wasmer.app/queue           — Dr. Bear melambai + bubble + Quiet + sticky bar
-2.  ▶  Togol GPS → "Simulated 2.8 km" → Draw      — tiket scheduled + "Almost there" + travel pill + check-in sticky
-3.  ▶  Togol GPS → "Simulated 45 m" → Check In    — waiting + "You're next!" + big AHEAD number
-4.  ▶  Staff → Call to Room                       — bilik hijau (green room) card + PROCEED TO ROOM X + vibrate + chime
-5.  ▶  Staff → Finish Session                     — kad pudina (mint card) + Dr. Bear melambai + Draw New Ticket
-6.  ▶  Walk-in modal                              — Register Walk-in (Counter) → nama + telefon → modal aksesibiliti
-7.  ▶  Admin settings                             — login admin → Admin link di sidebar → clinic/rooms/staff
-8.  ▶  Busyness card                              — kad Popular-Times dengan jam semasa koral
-9.  ▶  Departure alert                            — draw jauh + barisan giliran (queue) hampir kosong → alert segera
-10. ▶  QR restore                                 — imbas (scan) QR → halaman tiket peranti lain (device lain) (peranti mengambil alih (adopts) sesi (session adopts))
+1.  ▶  careq-dashboard.wasmer.app/queue           — Dr. Bear waving + bubble + Quiet + sticky bar
+2.  ▶  GPS toggle → "Simulated 2.8 km" → Draw      — scheduled ticket + "Almost there" + travel pill + sticky check-in
+3.  ▶  GPS toggle → "Simulated 45 m" → Check In    — waiting + "You're next!" + big AHEAD number
+4.  ▶  Staff → Call to Room                       — green room card + PROCEED TO ROOM X + vibrate + chime
+5.  ▶  Staff → Finish Session                     — mint card + Dr. Bear waving + Draw New Ticket
+6.  ▶  Walk-in modal                              — Register Walk-in (Counter) → name + phone → accessible modal
+7.  ▶  Admin settings                             — admin login → Admin link on sidebar → clinic/rooms/staff
+8.  ▶  Busyness card                              — Popular-Times card with current hour coral
+9.  ▶  Departure alert                            — draw remote + queue nearly empty → immediate alert
+10. ▶  QR restore                                 — scan QR → ticket page on another device (device adopts session)
 ```
 
 ---
 
-*Dokumen ini ditulis oleh AI agent yang membina CareQ dari awal hingga akhir. Semua kod, ujian (tests), penyebaran (deployments), dan pengesihan (verification) telah dilakukan secara langsung di production.*
+*This document was written by the AI agent that built CareQ from scratch to finish. All code, tests, deployments, and verification were done against production.*
