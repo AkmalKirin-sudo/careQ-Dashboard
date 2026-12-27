@@ -52,7 +52,7 @@ Route::get('/dashboard', [StaffDashboardController::class, 'index'])
 // One-time deployment migration endpoint (remove after running once):
 // GET /system/migrate?key=<APP_KEY> — guarded by the APP_KEY so only the
 // operator can trigger it.
-Route::get('/system/migrate', function (Illuminate\Http\Request $request) {
+Route::get('/system/migrate', function (Request $request) {
     abort_unless(hash_equals(config('app.key'), (string) $request->query('key')), 403);
 
     Artisan::call('migrate', ['--force' => true]);
@@ -60,6 +60,7 @@ Route::get('/system/migrate', function (Illuminate\Http\Request $request) {
     return response('<pre>'.e(Artisan::output()).'</pre>');
 })->name('system.migrate');
 
+Route::middleware(['auth'])->group(function () {
     Route::get('/dashboard/data', [StaffDashboardController::class, 'data'])
         ->name('dashboard.data');
 
